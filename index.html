@@ -3,505 +3,979 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NSE Volume Footprint Screener (21D)</title>
-  <script src="https://unpkg.com/lightweight-charts@5.3.0/dist/lightweight-charts.standalone.production.js"></script>
+  <title>NSE Volume Footprint Screener</title>
   <style>
     :root {
-      --bg: #0b0e14; --card: #121722; --border: #222a3a;
-      --text: #e6edf3; --muted: #8b949e;
-      --hve: #a855f7; --hv52: #3b82f6; --hvq: #f59e0b;
-      --green: #22c55e; --red: #ef4444;
+      --bg: #f6f8fa;
+      --card: #ffffff;
+      --border: #e5e7eb;
+      --border-strong: #d1d5db;
+      --text: #111827;
+      --subtext: #4b5563;
+      --muted: #6b7280;
+      --green: #15803d;
+      --green-soft: #ecfdf5;
+      --green-border: #bbf7d0;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+      --red-border: #fecaca;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+      --purple: #7e22ce;
+      --purple-soft: #faf5ff;
+      --purple-border: #e9d5ff;
+      --blue: #1d4ed8;
+      --blue-soft: #eff6ff;
+      --blue-border: #bfdbfe;
     }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
-      background: var(--bg); color: var(--text); padding: 20px; line-height: 1.4;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
     }
-    .container { max-width: 1360px; margin: 0 auto; }
-    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 16px; }
-    h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
-    .meta { font-size: 0.84rem; color: var(--muted); }
 
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 16px; }
-    .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
-    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-    .stat-val { font-size: 1.4rem; font-weight: 700; margin-top: 2px; }
-
-    /* Chart Panel */
-    .chart-panel {
-      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-      margin-bottom: 16px; overflow: hidden;
+    /* Sticky Top Filter Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
     }
-    .chart-header {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); background: #0f141e;
+    .topbar-inner {
+      max-width: 1480px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
     }
-    .chart-title-wrap { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-    .chart-symbol { font-size: 1.15rem; font-weight: 700; }
-    .chart-sub { font-size: 0.82rem; color: var(--muted); }
-    .chart-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .btn {
-      background: var(--bg); color: var(--text); border: 1px solid var(--border);
-      padding: 6px 10px; border-radius: 6px; font-size: 0.8rem; cursor: pointer;
-      text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;
-    }
-    .btn:hover { background: #1f2937; border-color: #4b5563; }
-    .chart-wrap { position: relative; width: 100%; height: 420px; background: #0f141e; }
-    #chart-box { width: 100%; height: 100%; }
-    .chart-legend {
-      position: absolute; top: 10px; left: 14px; z-index: 5; pointer-events: none;
-      font-size: 0.78rem; color: #cbd5e1; background: rgba(15, 20, 30, 0.78);
-      padding: 4px 8px; border-radius: 5px; display: flex; flex-wrap: wrap; gap: 10px;
-    }
-    .chart-empty {
-      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-      color: var(--muted); font-size: 0.9rem; padding: 20px; text-align: center;
-    }
+    .brand { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    .brand h1 { font-size: 1.05rem; font-weight: 700; letter-spacing: -0.02em; }
+    .meta { font-size: 0.78rem; color: var(--muted); }
 
     .controls {
-      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
-      background: var(--card); border: 1px solid var(--border);
-      padding: 12px; border-radius: 8px; margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
     }
-    input, select {
-      background: var(--bg); color: var(--text); border: 1px solid var(--border);
-      border-radius: 6px; padding: 8px 10px; font-size: 0.84rem;
-    }
-    input[type="search"] { flex: 1; min-width: 170px; }
-    .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pills { display: flex; gap: 4px; flex-wrap: wrap; }
     .pill {
-      background: var(--bg); color: var(--muted); border: 1px solid var(--border);
-      padding: 7px 12px; border-radius: 6px; cursor: pointer; font-size: 0.82rem; font-weight: 600;
+      background: #fff;
+      color: var(--subtext);
+      border: 1px solid var(--border-strong);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s ease;
     }
-    .pill.active { background: #1f2937; color: #fff; border-color: #60a5fa; }
-
-    .table-wrap { overflow-x: auto; max-height: 520px; overflow-y: auto; background: var(--card); border: 1px solid var(--border); border-radius: 8px; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-    th, td { padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
-    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
-    th {
-      position: sticky; top: 0; z-index: 2;
-      color: var(--muted); font-weight: 600; font-size: 0.74rem; text-transform: uppercase;
-      letter-spacing: 0.04em; cursor: pointer; user-select: none; background: #0f141e;
+    .pill:hover { background: #f3f4f6; }
+    .pill.active {
+      background: #111827;
+      color: #fff;
+      border-color: #111827;
     }
-    th:hover { color: var(--text); }
-    tbody tr { cursor: pointer; }
-    tbody tr:hover td { background: rgba(255,255,255,0.04); }
-    tbody tr.selected td { background: rgba(59,130,246,0.16); }
-    tbody tr.selected td:first-child { box-shadow: inset 3px 0 0 #60a5fa; }
+    .pill .cnt { opacity: 0.7; font-weight: 500; margin-left: 3px; }
 
-    .badge { padding: 3px 8px; border-radius: 4px; font-size: 0.73rem; font-weight: 700; display: inline-block; }
-    .HVE { background: rgba(168,85,247,0.18); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.45); }
-    .HV52W { background: rgba(59,130,246,0.18); color: #93c5fd; border: 1px solid rgba(59,130,246,0.45); }
-    .HVQ { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.45); }
-    .pos { color: var(--green); } .neg { color: var(--red); }
-    .links a {
-      color: #60a5fa; text-decoration: none; font-size: 0.76rem; margin-left: 4px;
-      padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px;
+    input, select {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 5px 9px;
+      font-size: 0.8rem;
+      outline: none;
     }
-    .links a:hover { background: #1f2937; }
-    .empty { text-align: center; padding: 36px; color: var(--muted); }
-    .hint { font-size: 0.75rem; color: var(--muted); margin-top: 8px; text-align: right; }
+    input:focus, select:focus { border-color: var(--green); }
+    input[type="search"] { width: 165px; }
 
-    @media (max-width: 720px) {
-      body { padding: 12px; }
-      .chart-wrap { height: 320px; }
+    /* Main Grid */
+    .page {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 18px 20px 48px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .grid.single-col {
+      grid-template-columns: minmax(0, 1fr);
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    /* Stock Card */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .card:hover {
+      border-color: #cbd5e1;
+      box-shadow: 0 4px 14px rgba(16, 24, 40, 0.06);
+    }
+
+    /* Card Header */
+    .card-micro {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+    .tech-link {
+      color: var(--green);
+      text-decoration: none;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .tech-link:hover { text-decoration: underline; }
+
+    .card-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .title-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .stock-name {
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: #0f172a;
+      letter-spacing: -0.015em;
+    }
+    .stock-code {
+      font-size: 0.76rem;
+      color: var(--muted);
+      font-weight: 500;
+      letter-spacing: 0.02em;
+    }
+    .star-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 1rem;
+      line-height: 1;
+      color: #9ca3af;
+      padding: 0 2px;
+    }
+    .star-btn.starred { color: #f59e0b; }
+    .meta-tag {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+    .price-right {
+      font-size: 0.92rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+
+    .card-links {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.78rem;
+      margin-top: -3px;
+    }
+    .card-links a {
+      color: #166534;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      text-decoration-color: rgba(22, 101, 52, 0.45);
+    }
+    .card-links a:hover { color: #14532d; }
+    .dot-sep { color: #d1d5db; }
+
+    /* OHLCV Live Readout */
+    .ohlc-box {
+      font-size: 0.75rem;
+      color: var(--subtext);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .ohlc-line {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+    }
+    .ohlc-line strong { color: #111827; font-weight: 600; }
+    .ohlc-lbl { color: var(--muted); }
+
+    /* Attached Canvas Chart */
+    .chart-shell {
+      position: relative;
+      width: 100%;
+      height: 245px;
+      margin-top: 2px;
+      cursor: crosshair;
+      user-select: none;
+    }
+    .chart-shell canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .chart-missing {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      background: #f9fafb;
+      border: 1px dashed var(--border-strong);
+      border-radius: 8px;
+      padding: 16px;
+    }
+
+    /* Footer Pills */
+    .card-footer-top, .card-footer-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .card-footer-top {
+      padding-top: 4px;
+    }
+    .card-footer-bottom {
+      padding-top: 8px;
+      border-top: 1px solid #f1f5f9;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .pill-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+    .tag-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #f9fafb;
+      color: var(--subtext);
+    }
+    .tag-HVE { background: var(--purple-soft); color: var(--purple); border-color: var(--purple-border); }
+    .tag-HV52W { background: var(--blue-soft); color: var(--blue); border-color: var(--blue-border); }
+    .tag-HVQ { background: var(--amber-soft); color: var(--amber); border-color: var(--amber-border); }
+    .tag-green { background: var(--green-soft); color: var(--green); border-color: var(--green-border); }
+    .tag-red { background: var(--red-soft); color: var(--red); border-color: var(--red-border); }
+    .tag-amber { background: var(--amber-soft); color: var(--amber); border-color: var(--amber-border); }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+    .status-up { background: var(--green-soft); color: var(--green); }
+    .status-flat { background: #f3f4f6; color: var(--subtext); }
+    .status-down { background: var(--red-soft); color: var(--red); }
+
+    .load-more-wrap {
+      display: flex;
+      justify-content: center;
+      margin-top: 22px;
+    }
+    .load-more-btn {
+      background: #fff;
+      color: #111827;
+      border: 1px solid var(--border-strong);
+      padding: 9px 20px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .load-more-btn:hover { background: #f3f4f6; }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 48px 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    @media (max-width: 980px) {
+      .grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 600px) {
+      .topbar { padding: 10px 12px; }
+      .page { padding: 12px 12px 36px; }
+      .card { padding: 12px; }
+      .chart-shell { height: 215px; }
+      input[type="search"] { width: 100%; }
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <h1>NSE 21-Day Volume Footprint Screener</h1>
-      <div class="meta" id="meta">Loading scan data...</div>
-    </header>
-
-    <div class="stats">
-      <div class="stat-card"><div class="stat-label">Total Matches</div><div class="stat-val" id="s-total">-</div></div>
-      <div class="stat-card"><div class="stat-label" style="color:#d8b4fe">HVE (All-Time)</div><div class="stat-val" id="s-hve">-</div></div>
-      <div class="stat-card"><div class="stat-label" style="color:#93c5fd">HV52W (Yearly)</div><div class="stat-val" id="s-hv52">-</div></div>
-      <div class="stat-card"><div class="stat-label" style="color:#fcd34d">HVQ (Quarterly)</div><div class="stat-val" id="s-hvq">-</div></div>
-    </div>
-
-    <!-- Attached Interactive Chart -->
-    <section class="chart-panel" id="chartPanel">
-      <div class="chart-header">
-        <div class="chart-title-wrap">
-          <span class="chart-symbol" id="c-symbol">Select a stock</span>
-          <span id="c-badge"></span>
-          <span class="chart-sub" id="c-sub">Click any row below or use ↑ / ↓ keys</span>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <h1>NSE Volume Footprint</h1>
+        <span class="meta" id="meta">Loading scan data...</span>
+      </div>
+      <div class="controls">
+        <div class="pills" id="tierPills">
+          <button class="pill active" data-tier="ALL">All <span class="cnt" id="c-all"></span></button>
+          <button class="pill" data-tier="HVE">HVE <span class="cnt" id="c-hve"></span></button>
+          <button class="pill" data-tier="HV52W">HV52W <span class="cnt" id="c-hv52"></span></button>
+          <button class="pill" data-tier="HVQ">HVQ <span class="cnt" id="c-hvq"></span></button>
+          <button class="pill" data-tier="STARRED">★ Saved <span class="cnt" id="c-star"></span></button>
         </div>
-        <div class="chart-actions">
-          <button class="btn" id="prevBtn" title="Previous stock (Up Arrow)">↑ Prev</button>
-          <button class="btn" id="nextBtn" title="Next stock (Down Arrow)">↓ Next</button>
-          <a class="btn" id="c-tv" href="#" target="_blank" style="display:none">TradingView ↗</a>
-          <a class="btn" id="c-scr" href="#" target="_blank" style="display:none">Screener ↗</a>
-        </div>
+        <input type="search" id="search" placeholder="Search symbol..." />
+        <select id="candleFilter">
+          <option value="ALL">All Candles</option>
+          <option value="GREEN">Green Footprint</option>
+          <option value="RED">Red Footprint</option>
+        </select>
+        <select id="daysFilter">
+          <option value="21">Last 21D</option>
+          <option value="10">Last 10D</option>
+          <option value="5">Last 5D</option>
+          <option value="0">Today</option>
+        </select>
+        <select id="turnoverFilter">
+          <option value="0">Turnover: Any</option>
+          <option value="5">≥ ₹5 Cr</option>
+          <option value="25">≥ ₹25 Cr</option>
+          <option value="100">≥ ₹100 Cr</option>
+        </select>
+        <select id="sortFilter">
+          <option value="recent">Sort: Most Recent</option>
+          <option value="tier">Sort: Footprint Tier</option>
+          <option value="vol_mult">Sort: Rel Vol (High)</option>
+          <option value="turnover">Sort: Turnover (High)</option>
+          <option value="dist">Sort: Strongest Follow-through</option>
+        </select>
+        <button class="pill" id="layoutBtn" title="Toggle 1 or 2 columns">2-Col</button>
       </div>
-      <div class="chart-wrap">
-        <div class="chart-legend" id="chart-legend"></div>
-        <div id="chart-box"></div>
-        <div class="chart-empty" id="chart-empty">Loading chart...</div>
-      </div>
-    </section>
-
-    <div class="controls">
-      <div class="pills" id="tierPills">
-        <button class="pill active" data-tier="ALL">All</button>
-        <button class="pill" data-tier="HVE">HVE</button>
-        <button class="pill" data-tier="HV52W">HV52W</button>
-        <button class="pill" data-tier="HVQ">HVQ</button>
-      </div>
-      <input type="search" id="search" placeholder="Filter symbol (e.g. BEL, SIKA)..." />
-      <select id="candleFilter">
-        <option value="ALL">All Candles</option>
-        <option value="GREEN">Green Day Only</option>
-        <option value="RED">Red Day Only</option>
-      </select>
-      <select id="daysFilter">
-        <option value="21">Last 21 Days</option>
-        <option value="5">Last 5 Days</option>
-        <option value="0">Today Only</option>
-      </select>
-      <select id="turnoverFilter">
-        <option value="0">Turnover: Any</option>
-        <option value="5">Turnover ≥ ₹5 Cr</option>
-        <option value="25">Turnover ≥ ₹25 Cr</option>
-        <option value="100">Turnover ≥ ₹100 Cr</option>
-      </select>
     </div>
+  </header>
 
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th data-key="symbol">Symbol</th>
-            <th data-key="tier">Footprint</th>
-            <th data-key="event_date">Event Date</th>
-            <th data-key="days_ago">Days Ago</th>
-            <th data-key="day_chg_pct">Event Day %</th>
-            <th data-key="vol_mult">Vol / 50D</th>
-            <th data-key="turnover_cr">Turnover (₹Cr)</th>
-            <th data-key="ltp">LTP (₹)</th>
-            <th data-key="dist_pct">vs Event Close</th>
-            <th data-key="history_yrs">Data Yrs</th>
-            <th>Links</th>
-          </tr>
-        </thead>
-        <tbody id="tbody"></tbody>
-      </table>
+  <main class="page">
+    <div class="grid" id="grid"></div>
+    <div class="load-more-wrap" id="loadMoreWrap" style="display:none">
+      <button class="load-more-btn" id="loadMoreBtn">Load more charts</button>
     </div>
-    <div class="hint">Tip: Click any row to load its chart, then press ↑ / ↓ arrow keys to flip through stocks. Blue line = 20 EMA. Highlighted volume bar = Footprint day.</div>
-  </div>
+  </main>
 
   <script>
+    const PAGE_SIZE = 24;
     let allRows = [];
     let filteredRows = [];
-    let selectedSymbol = null;
+    let visibleCount = PAGE_SIZE;
     let currentTier = "ALL";
-    let sortKey = "days_ago";
-    let sortAsc = true;
+    let singleCol = false;
+    let starredSet = new Set(JSON.parse(localStorage.getItem("nse_vf_stars") || "[]"));
 
-    let chart = null;
-    let candleSeries = null;
-    let emaSeries = null;
-    let volumeSeries = null;
-    let markersPlugin = null;
+    const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const TIER_RANK = { HVE: 0, HV52W: 1, HVQ: 2 };
+    const TIER_CHART_COLOR = { HVE: "#7e22ce", HV52W: "#0f766e", HVQ: "#475569" };
+    const TIER_FULL = {
+      HVE: "Highest Volume Ever",
+      HV52W: "Highest Volume in 52W",
+      HVQ: "Highest Volume in Quarter"
+    };
 
-    const TIER_COLORS = { HVE: "#a855f7", HV52W: "#3b82f6", HVQ: "#f59e0b" };
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          const shell = entry.target;
+          if (!shell.dataset.drawn) {
+            shell.dataset.drawn = "1";
+            if (shell._drawFn) shell._drawFn(-1);
+          }
+        }
+      });
+    }, { rootMargin: "260px 0px" });
+
+    function saveStars() {
+      localStorage.setItem("nse_vf_stars", JSON.stringify([...starredSet]));
+    }
+
+    function fmtNum(n) {
+      return Number(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function fmtPriceCompact(n) {
+      if (n >= 1000) return Number(n).toLocaleString("en-IN", { maximumFractionDigits: 1 });
+      return Number(n).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+    }
 
     function fmtVol(v) {
-      if (v >= 1e7) return (v / 1e7).toFixed(2) + " Cr";
-      if (v >= 1e5) return (v / 1e5).toFixed(2) + " L";
-      if (v >= 1e3) return (v / 1e3).toFixed(1) + " K";
-      return String(v);
+      if (v >= 1e7) return (v / 1e7).toFixed(2) + "Cr";
+      if (v >= 1e5) return (v / 1e5).toFixed(2) + "L";
+      if (v >= 1e3) return (v / 1e3).toFixed(1) + "K";
+      return String(Math.round(v));
     }
 
-    function calcEMA(bars, period = 20) {
-      if (!bars || bars.length < period) return [];
-      const k = 2 / (period + 1);
-      let ema = bars.slice(0, period).reduce((s, b) => s + b[4], 0) / period;
-      const out = [{ time: bars[period - 1][0], value: Number(ema.toFixed(2)) }];
-      for (let i = period; i < bars.length; i++) {
-        ema = bars[i][4] * k + ema * (1 - k);
-        out.push({ time: bars[i][0], value: Number(ema.toFixed(2)) });
+    function fmtDateLong(iso) {
+      const d = new Date(iso + "T00:00:00");
+      const dd = String(d.getDate()).padStart(2, "0");
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      return `${DAYS[d.getDay()]}, ${dd}/${mm}/${d.getFullYear()}`;
+    }
+
+    function fmtDateAxis(iso) {
+      const [, mm, dd] = iso.split("-");
+      const yy = iso.slice(2, 4);
+      return `${dd}/${mm}/${yy}`;
+    }
+
+    function computeBarStats(bars) {
+      const avgVol = new Array(bars.length).fill(0);
+      let running = 0;
+      const win = 50;
+      for (let i = 0; i < bars.length; i++) {
+        running += bars[i][5];
+        if (i >= win) running -= bars[i - win][5];
+        const count = Math.min(i + 1, win);
+        avgVol[i] = running / count;
       }
-      return out;
+      return avgVol;
     }
 
-    function initChart() {
-      const box = document.getElementById("chart-box");
-      chart = LightweightCharts.createChart(box, {
-        width: box.clientWidth,
-        height: box.clientHeight,
-        layout: {
-          background: { type: "solid", color: "#0f141e" },
-          textColor: "#9ca3af",
-          fontSize: 12,
-        },
-        grid: {
-          vertLines: { color: "#1c2333" },
-          horzLines: { color: "#1c2333" },
-        },
-        crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
-        rightPriceScale: { borderColor: "#222a3a" },
-        timeScale: { borderColor: "#222a3a", timeVisible: false },
-      });
+    function renderReadout(el, row, bars, avgVols, idx) {
+      const i = idx >= 0 && idx < bars.length ? idx : bars.length - 1;
+      const b = bars[i];
+      const prevClose = i > 0 ? bars[i - 1][4] : b[1];
+      const chgPct = prevClose ? ((b[4] - prevClose) / prevClose) * 100 : 0;
+      const relVol = avgVols[i] > 0 ? b[5] / avgVols[i] : 0;
+      const cls = chgPct >= 0 ? "pos" : "neg";
+      const sign = chgPct > 0 ? "+" : "";
 
-      candleSeries = chart.addSeries(LightweightCharts.CandlestickSeries, {
-        upColor: "#22c55e",
-        downColor: "#ef4444",
-        borderVisible: false,
-        wickUpColor: "#22c55e",
-        wickDownColor: "#ef4444",
-      });
-      candleSeries.priceScale().applyOptions({
-        scaleMargins: { top: 0.1, bottom: 0.28 },
-      });
+      el.innerHTML = `
+        <div class="ohlc-line">
+          <strong>${fmtDateLong(b[0])}</strong>
+          <span><span class="ohlc-lbl">O</span> ${fmtNum(b[1])}</span>
+          <span><span class="ohlc-lbl">H</span> ${fmtNum(b[2])}</span>
+          <span><span class="ohlc-lbl">L</span> ${fmtNum(b[3])}</span>
+          <span><span class="ohlc-lbl">C</span> <strong>${fmtNum(b[4])}</strong></span>
+          <span class="${cls}">(${sign}${chgPct.toFixed(2)}%)</span>
+        </div>
+        <div class="ohlc-line">
+          <span><span class="ohlc-lbl">Vol</span> <strong>${fmtVol(b[5])}</strong></span>
+          <span><span class="ohlc-lbl">Rel vol</span> <strong>${relVol.toFixed(2)}×</strong></span>
+          <span><span class="ohlc-lbl">Event Turnover</span> <strong>₹${row.turnover_cr} Cr</strong></span>
+        </div>
+      `;
+    }
 
-      emaSeries = chart.addSeries(LightweightCharts.LineSeries, {
-        color: "#38bdf8",
-        lineWidth: 1.5,
-        priceLineVisible: false,
-        lastValueVisible: false,
-      });
+    function attachChart(shell, readoutEl, row) {
+      const bars = row.bars;
+      if (!bars || bars.length < 5) {
+        shell.innerHTML = `<div class="chart-missing">Chart candles missing in data.json.<br/>Update scan.py and run the GitHub Action workflow once.</div>`;
+        return;
+      }
 
-      volumeSeries = chart.addSeries(LightweightCharts.HistogramSeries, {
-        priceFormat: { type: "volume" },
-        priceScaleId: "",
-      });
-      volumeSeries.priceScale().applyOptions({
-        scaleMargins: { top: 0.76, bottom: 0 },
-      });
+      const canvas = document.createElement("canvas");
+      shell.appendChild(canvas);
+      const avgVols = computeBarStats(bars);
+      renderReadout(readoutEl, row, bars, avgVols, bars.length - 1);
 
-      markersPlugin = LightweightCharts.createSeriesMarkers(candleSeries, []);
+      const eventIdx = bars.findIndex(b => b[0] === row.event_date);
+      const eventHigh = eventIdx >= 0 ? bars[eventIdx][2] : row.event_close;
 
-      chart.subscribeCrosshairMove(param => {
-        const legend = document.getElementById("chart-legend");
-        if (!param.time) return;
-        const c = param.seriesData.get(candleSeries);
-        const v = param.seriesData.get(volumeSeries);
-        if (!c) return;
-        const chg = c.open ? (((c.close - c.open) / c.open) * 100).toFixed(2) : "0.00";
-        const cls = c.close >= c.open ? "pos" : "neg";
-        legend.innerHTML =
-          `<span><strong>${param.time}</strong></span>` +
-          `<span>O: ${c.open}</span><span>H: ${c.high}</span><span>L: ${c.low}</span>` +
-          `<span class="${cls}">C: ${c.close} (${chg >= 0 ? "+" : ""}${chg}%)</span>` +
-          (v ? `<span>Vol: <strong>${fmtVol(v.value)}</strong></span>` : "");
-      });
+      // Pre-calc ranges
+      let minP = Infinity, maxP = -Infinity, maxV = 0;
+      for (const b of bars) {
+        if (b[3] < minP) minP = b[3];
+        if (b[2] > maxP) maxP = b[2];
+        if (b[5] > maxV) maxV = b[5];
+      }
+      if (eventHigh > maxP) maxP = eventHigh;
+      if (eventHigh < minP) minP = eventHigh;
+      const pSpan = maxP - minP || maxP * 0.05 || 1;
+      const yMin = minP - pSpan * 0.08;
+      const yMax = maxP + pSpan * 0.14;
 
-      new ResizeObserver(() => {
-        if (chart && box.clientWidth > 0) {
-          chart.applyOptions({ width: box.clientWidth, height: box.clientHeight });
+      function draw(hoverIdx = -1) {
+        const rect = shell.getBoundingClientRect();
+        const W = Math.max(260, Math.floor(rect.width));
+        const H = Math.max(180, Math.floor(rect.height));
+        const dpr = window.devicePixelRatio || 1;
+
+        if (canvas.width !== Math.floor(W * dpr) || canvas.height !== Math.floor(H * dpr)) {
+          canvas.width = Math.floor(W * dpr);
+          canvas.height = Math.floor(H * dpr);
         }
-      }).observe(box);
-    }
 
-    function showChart(row) {
-      const emptyEl = document.getElementById("chart-empty");
-      const legend = document.getElementById("chart-legend");
-      if (!row) {
-        selectedSymbol = null;
-        document.getElementById("c-symbol").textContent = "No stock selected";
-        document.getElementById("c-badge").innerHTML = "";
-        document.getElementById("c-sub").textContent = "";
-        document.getElementById("c-tv").style.display = "none";
-        document.getElementById("c-scr").style.display = "none";
-        legend.innerHTML = "";
-        emptyEl.style.display = "flex";
-        emptyEl.textContent = "No stocks match your current filters.";
-        return;
+        const ctx = canvas.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, W, H);
+
+        const padTop = 18;
+        const padBottom = 22;
+        const padLeft = 4;
+        const padRight = 50;
+        const plotW = W - padLeft - padRight;
+        const volH = 44;
+        const priceTop = padTop;
+        const priceBottom = H - padBottom - volH - 12;
+        const priceH = Math.max(60, priceBottom - priceTop);
+        const volBottom = H - padBottom;
+
+        const step = plotW / bars.length;
+        const candleW = Math.max(1.5, Math.min(5.5, step * 0.65));
+
+        const xOf = (i) => padLeft + (i + 0.5) * step;
+        const yOf = (p) => priceTop + ((yMax - p) / (yMax - yMin)) * priceH;
+
+        // Subtle horizontal grid + right Y-axis price labels
+        ctx.font = '10.5px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        const ticks = 4;
+        for (let t = 0; t <= ticks; t++) {
+          const val = yMin + ((yMax - yMin) * t) / ticks;
+          const y = Math.round(yOf(val)) + 0.5;
+          ctx.strokeStyle = "#f1f5f9";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(padLeft, y);
+          ctx.lineTo(W - padRight, y);
+          ctx.stroke();
+
+          ctx.fillStyle = "#6b7280";
+          ctx.fillText(fmtPriceCompact(val), W - padRight + 6, y);
+        }
+
+        // Bottom X-axis baseline + date ticks
+        ctx.strokeStyle = "#e5e7eb";
+        ctx.beginPath();
+        ctx.moveTo(padLeft, volBottom + 0.5);
+        ctx.lineTo(W - padRight, volBottom + 0.5);
+        ctx.stroke();
+
+        ctx.fillStyle = "#6b7280";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        const tickCount = W < 420 ? 3 : 4;
+        for (let k = 1; k <= tickCount; k++) {
+          const idx = Math.floor((bars.length * k) / (tickCount + 1));
+          if (bars[idx]) {
+            ctx.fillText(fmtDateAxis(bars[idx][0]), xOf(idx), volBottom + 5);
+          }
+        }
+
+        // Volume Histogram
+        for (let i = 0; i < bars.length; i++) {
+          const b = bars[i];
+          const isUp = b[4] >= b[1];
+          const isEvent = i === eventIdx;
+          const vh = maxV > 0 ? Math.max(1.5, (b[5] / maxV) * volH) : 0;
+          const x = xOf(i) - candleW / 2;
+          const y = volBottom - vh;
+
+          if (isEvent) {
+            ctx.fillStyle = TIER_CHART_COLOR[row.tier] || "#15803d";
+          } else {
+            ctx.fillStyle = isUp ? "rgba(22, 163, 74, 0.34)" : "rgba(220, 38, 38, 0.34)";
+          }
+          ctx.fillRect(x, y, candleW, vh);
+        }
+
+        // Footprint volume label directly above the peak volume bar (like HVY / HVQ in screenshot)
+        if (eventIdx >= 0) {
+          const ex = xOf(eventIdx);
+          const evh = maxV > 0 ? (bars[eventIdx][5] / maxV) * volH : 0;
+          const ey = volBottom - evh - 4;
+          const label = row.tier === "HV52W" ? "HVY" : row.tier;
+          ctx.font = '700 9.5px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+          ctx.fillStyle = TIER_CHART_COLOR[row.tier] || "#0f766e";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "bottom";
+          const clampedX = Math.max(padLeft + 14, Math.min(W - padRight - 14, ex));
+          ctx.fillText(label, clampedX, ey);
+        }
+
+        // Event High horizontal dashed line + green pill badge (matches "pivot ₹..." style)
+        const py = Math.round(yOf(eventHigh)) + 0.5;
+        ctx.save();
+        ctx.strokeStyle = "#15803d";
+        ctx.lineWidth = 1.1;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(padLeft, py);
+        ctx.lineTo(W - padRight, py);
+        ctx.stroke();
+        ctx.restore();
+
+        const pillText = `event high ₹${fmtPriceCompact(eventHigh)}`;
+        ctx.font = '600 10px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+        const tw = ctx.measureText(pillText).width;
+        const pillW = tw + 12;
+        const pillH = 16;
+        const pillX = padLeft + 2;
+        const pillY = Math.max(2, py - pillH - 2);
+
+        ctx.fillStyle = "#15803d";
+        ctx.beginPath();
+        ctx.roundRect(pillX, pillY, pillW, pillH, 3);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(pillText, pillX + 6, pillY + pillH / 2 + 0.5);
+
+        // Candlesticks
+        for (let i = 0; i < bars.length; i++) {
+          const [, o, h, l, c] = bars[i];
+          const isUp = c >= o;
+          const color = isUp ? "#16a34a" : "#dc2626";
+          const cx = Math.round(xOf(i)) + 0.5;
+          const yh = yOf(h);
+          const yl = yOf(l);
+          const yo = yOf(o);
+          const yc = yOf(c);
+
+          // Wick
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(cx, yh);
+          ctx.lineTo(cx, yl);
+          ctx.stroke();
+
+          // Body
+          const top = Math.min(yo, yc);
+          const bh = Math.max(1.2, Math.abs(yc - yo));
+          ctx.fillStyle = color;
+          ctx.fillRect(xOf(i) - candleW / 2, top, candleW, bh);
+        }
+
+        // Small accent dot above the footprint candle
+        if (eventIdx >= 0) {
+          const ex = xOf(eventIdx);
+          const ehY = yOf(bars[eventIdx][2]) - 6;
+          ctx.fillStyle = TIER_CHART_COLOR[row.tier] || "#15803d";
+          ctx.beginPath();
+          ctx.arc(ex, Math.max(6, ehY), 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Hover crosshair
+        if (hoverIdx >= 0 && hoverIdx < bars.length) {
+          const hx = Math.round(xOf(hoverIdx)) + 0.5;
+          const hy = Math.round(yOf(bars[hoverIdx][4])) + 0.5;
+          ctx.save();
+          ctx.strokeStyle = "rgba(100, 116, 139, 0.55)";
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.moveTo(hx, priceTop);
+          ctx.lineTo(hx, volBottom);
+          ctx.moveTo(padLeft, hy);
+          ctx.lineTo(W - padRight, hy);
+          ctx.stroke();
+          ctx.restore();
+        }
       }
 
-      selectedSymbol = row.symbol;
-      document.getElementById("c-symbol").textContent = row.symbol;
-      document.getElementById("c-badge").innerHTML = `<span class="badge ${row.tier}">${row.tier}</span>`;
-      document.getElementById("c-sub").textContent =
-        `Footprint: ${row.event_date} (${row.vol_mult}x 50D vol · ₹${row.turnover_cr} Cr) · LTP ₹${row.ltp}`;
+      shell._drawFn = draw;
+      observer.observe(shell);
 
-      const tv = document.getElementById("c-tv");
-      const scr = document.getElementById("c-scr");
-      tv.href = `https://www.tradingview.com/chart/?symbol=NSE%3A${encodeURIComponent(row.symbol)}`;
-      scr.href = `https://www.screener.in/company/${encodeURIComponent(row.symbol)}/consolidated/`;
-      tv.style.display = "inline-flex";
-      scr.style.display = "inline-flex";
-
-      if (!row.bars || !row.bars.length) {
-        emptyEl.style.display = "flex";
-        emptyEl.textContent = "Chart candles not in data.json yet. Run the GitHub Action workflow once after updating scan.py.";
-        legend.innerHTML = "";
-        return;
-      }
-
-      emptyEl.style.display = "none";
-      if (!chart) initChart();
-
-      const tierColor = TIER_COLORS[row.tier] || "#a855f7";
-      const candles = row.bars.map(b => ({
-        time: b[0], open: b[1], high: b[2], low: b[3], close: b[4],
-      }));
-      const volumes = row.bars.map(b => {
-        const isEvent = b[0] === row.event_date;
-        const isUp = b[4] >= b[1];
-        return {
-          time: b[0],
-          value: b[5],
-          color: isEvent ? tierColor : (isUp ? "rgba(34,197,94,0.42)" : "rgba(239,68,68,0.42)"),
-        };
+      shell.addEventListener("mousemove", (e) => {
+        const rect = shell.getBoundingClientRect();
+        const plotW = rect.width - 54;
+        const relX = e.clientX - rect.left - 4;
+        const idx = Math.max(0, Math.min(bars.length - 1, Math.floor((relX / plotW) * bars.length)));
+        draw(idx);
+        renderReadout(readoutEl, row, bars, avgVols, idx);
       });
 
-      candleSeries.setData(candles);
-      emaSeries.setData(calcEMA(row.bars, 20));
-      volumeSeries.setData(volumes);
-
-      const hasEventDate = candles.some(c => c.time === row.event_date);
-      markersPlugin.setMarkers(
-        hasEventDate
-          ? [{
-              time: row.event_date,
-              position: "aboveBar",
-              color: tierColor,
-              shape: "arrowDown",
-              text: `${row.tier} ${row.vol_mult}x`,
-            }]
-          : []
-      );
-
-      const last = row.bars[row.bars.length - 1];
-      legend.innerHTML =
-        `<span><strong>${last[0]}</strong></span>` +
-        `<span>O: ${last[1]}</span><span>H: ${last[2]}</span><span>L: ${last[3]}</span>` +
-        `<span>C: ${last[4]}</span><span>Vol: <strong>${fmtVol(last[5])}</strong></span>` +
-        `<span style="color:#38bdf8">— 20 EMA</span>`;
-
-      chart.timeScale().fitContent();
-      highlightSelectedRow();
-    }
-
-    function highlightSelectedRow() {
-      document.querySelectorAll("#tbody tr").forEach(tr => {
-        const match = tr.dataset.symbol === selectedSymbol;
-        tr.classList.toggle("selected", match);
+      shell.addEventListener("mouseleave", () => {
+        draw(-1);
+        renderReadout(readoutEl, row, bars, avgVols, bars.length - 1);
       });
     }
 
-    function stepSelection(delta) {
-      if (!filteredRows.length) return;
-      const idx = filteredRows.findIndex(r => r.symbol === selectedSymbol);
-      const nextIdx = idx === -1 ? 0 : Math.max(0, Math.min(filteredRows.length - 1, idx + delta));
-      showChart(filteredRows[nextIdx]);
-      const activeTr = document.querySelector(`#tbody tr[data-symbol="${CSS.escape(filteredRows[nextIdx].symbol)}"]`);
-      if (activeTr) activeTr.scrollIntoView({ block: "nearest" });
+    function buildCard(row) {
+      const card = document.createElement("article");
+      card.className = "card";
+
+      const bars = row.bars || [];
+      const lastBar = bars.length ? bars[bars.length - 1] : null;
+      const prevBar = bars.length > 1 ? bars[bars.length - 2] : null;
+      const todayChg = lastBar && prevBar && prevBar[4]
+        ? ((lastBar[4] - prevBar[4]) / prevBar[4]) * 100
+        : row.day_chg_pct;
+      const todaySign = todayChg > 0 ? "+" : "";
+      const todayCls = todayChg >= 0 ? "pos" : "neg";
+
+      const eventIdx = bars.findIndex(b => b[0] === row.event_date);
+      const eventHigh = eventIdx >= 0 ? bars[eventIdx][2] : row.event_close;
+      const aboveEventHigh = row.ltp >= eventHigh;
+      const isStarred = starredSet.has(row.symbol);
+
+      const statusClass = row.dist_pct >= 2 ? "status-up" : (row.dist_pct <= -3 ? "status-down" : "status-flat");
+      const statusText = aboveEventHigh
+        ? "Above event high"
+        : (row.dist_pct >= -2 ? "Holding near event" : "Pullback from event");
+
+      const tvUrl = `https://www.tradingview.com/chart/?symbol=NSE%3A${encodeURIComponent(row.symbol)}`;
+      const scrUrl = `https://www.screener.in/company/${encodeURIComponent(row.symbol)}/consolidated/`;
+
+      card.innerHTML = `
+        <div class="card-micro">
+          <span>${TIER_FULL[row.tier]} · ${row.days_ago === 0 ? "Today" : row.days_ago + "d ago"}</span>
+          <a class="tech-link" href="${tvUrl}" target="_blank" rel="noopener">Tech chart ›</a>
+        </div>
+
+        <div class="card-title-row">
+          <div class="title-left">
+            <span class="stock-name">${row.symbol}</span>
+            <span class="stock-code">NSE</span>
+            <button class="star-btn ${isStarred ? "starred" : ""}" title="Save to Watchlist">${isStarred ? "★" : "☆"}</button>
+            <span class="meta-tag">${row.history_yrs}y data</span>
+          </div>
+          <div class="price-right">
+            ₹${fmtPriceCompact(row.ltp)} <span class="${todayCls}">(${todaySign}${todayChg.toFixed(2)}%)</span>
+          </div>
+        </div>
+
+        <div class="card-links">
+          <a href="${scrUrl}" target="_blank" rel="noopener">Screener Financials</a>
+          <span class="dot-sep">·</span>
+          <a href="${tvUrl}" target="_blank" rel="noopener">TradingView</a>
+        </div>
+
+        <div class="ohlc-box"></div>
+        <div class="chart-shell"></div>
+
+        <div class="card-footer-top">
+          <div class="pill-group">
+            <span class="tag-pill tag-${row.tier}">${row.tier}</span>
+            <span class="tag-pill ${row.candle === "GREEN" ? "tag-green" : "tag-red"}">
+              ${row.candle === "GREEN" ? "● Green footprint" : "● Red footprint"} (${row.day_chg_pct > 0 ? "+" : ""}${row.day_chg_pct}%)
+            </span>
+            <span class="tag-pill tag-amber">Vol ${row.vol_mult}× 50D</span>
+          </div>
+          <span class="tag-pill">
+            vs Event <strong class="${row.dist_pct >= 0 ? "pos" : "neg"}">${row.dist_pct > 0 ? "+" : ""}${row.dist_pct}%</strong>
+          </span>
+        </div>
+
+        <div class="card-footer-bottom">
+          <span>Footprint date: <strong style="color:#374151">${fmtDateLong(row.event_date)}</strong> · ₹${row.turnover_cr} Cr</span>
+          <span class="status-pill ${statusClass}">● ${statusText}</span>
+        </div>
+      `;
+
+      const starBtn = card.querySelector(".star-btn");
+      starBtn.addEventListener("click", () => {
+        if (starredSet.has(row.symbol)) {
+          starredSet.delete(row.symbol);
+          starBtn.classList.remove("starred");
+          starBtn.textContent = "☆";
+        } else {
+          starredSet.add(row.symbol);
+          starBtn.classList.add("starred");
+          starBtn.textContent = "★";
+        }
+        saveStars();
+        updateCounts();
+        if (currentTier === "STARRED") render(true);
+      });
+
+      const readoutEl = card.querySelector(".ohlc-box");
+      const shellEl = card.querySelector(".chart-shell");
+      attachChart(shellEl, readoutEl, row);
+
+      return card;
     }
 
-    async function init() {
-      try {
-        const res = await fetch("./data.json?t=" + Date.now());
-        if (!res.ok) throw new Error("data.json not generated yet");
-        const data = await res.json();
-        allRows = data.results || [];
-        document.getElementById("meta").textContent =
-          `Updated: ${data.updated_at} · Scanned ${data.scanned_count} NSE stocks`;
-        render();
-      } catch (e) {
-        document.getElementById("tbody").innerHTML =
-          `<tr><td colspan="11" class="empty">No scan data yet. Run the GitHub Action workflow once to generate data.json.</td></tr>`;
-        document.getElementById("chart-empty").textContent = "No scan data yet.";
-      }
-    }
-
-    function render() {
+    function updateCounts() {
       const q = document.getElementById("search").value.trim().toUpperCase();
       const candle = document.getElementById("candleFilter").value;
       const maxDays = Number(document.getElementById("daysFilter").value);
       const minTurn = Number(document.getElementById("turnoverFilter").value);
 
-      filteredRows = allRows.filter(r =>
-        (currentTier === "ALL" || r.tier === currentTier) &&
+      const base = allRows.filter(r =>
         (!q || r.symbol.includes(q)) &&
         (candle === "ALL" || r.candle === candle) &&
         r.days_ago <= maxDays &&
         r.turnover_cr >= minTurn
       );
 
-      document.getElementById("s-total").textContent = filteredRows.length;
-      document.getElementById("s-hve").textContent = filteredRows.filter(r => r.tier === "HVE").length;
-      document.getElementById("s-hv52").textContent = filteredRows.filter(r => r.tier === "HV52W").length;
-      document.getElementById("s-hvq").textContent = filteredRows.filter(r => r.tier === "HVQ").length;
+      document.getElementById("c-all").textContent = base.length;
+      document.getElementById("c-hve").textContent = base.filter(r => r.tier === "HVE").length;
+      document.getElementById("c-hv52").textContent = base.filter(r => r.tier === "HV52W").length;
+      document.getElementById("c-hvq").textContent = base.filter(r => r.tier === "HVQ").length;
+      document.getElementById("c-star").textContent = base.filter(r => starredSet.has(r.symbol)).length;
+    }
 
-      filteredRows.sort((a, b) => {
-        const v1 = a[sortKey], v2 = b[sortKey];
-        if (typeof v1 === "string") return sortAsc ? v1.localeCompare(v2) : v2.localeCompare(v1);
-        return sortAsc ? v1 - v2 : v2 - v1;
+    function render(resetPage = true) {
+      if (resetPage) visibleCount = PAGE_SIZE;
+
+      const q = document.getElementById("search").value.trim().toUpperCase();
+      const candle = document.getElementById("candleFilter").value;
+      const maxDays = Number(document.getElementById("daysFilter").value);
+      const minTurn = Number(document.getElementById("turnoverFilter").value);
+      const sortBy = document.getElementById("sortFilter").value;
+
+      updateCounts();
+
+      filteredRows = allRows.filter(r => {
+        if (currentTier === "STARRED" && !starredSet.has(r.symbol)) return false;
+        if (currentTier !== "ALL" && currentTier !== "STARRED" && r.tier !== currentTier) return false;
+        if (q && !r.symbol.includes(q)) return false;
+        if (candle !== "ALL" && r.candle !== candle) return false;
+        if (r.days_ago > maxDays) return false;
+        if (r.turnover_cr < minTurn) return false;
+        return true;
       });
 
-      const tbody = document.getElementById("tbody");
+      filteredRows.sort((a, b) => {
+        if (sortBy === "recent") return a.days_ago - b.days_ago || TIER_RANK[a.tier] - TIER_RANK[b.tier] || b.turnover_cr - a.turnover_cr;
+        if (sortBy === "tier") return TIER_RANK[a.tier] - TIER_RANK[b.tier] || a.days_ago - b.days_ago || b.turnover_cr - a.turnover_cr;
+        if (sortBy === "vol_mult") return b.vol_mult - a.vol_mult;
+        if (sortBy === "turnover") return b.turnover_cr - a.turnover_cr;
+        if (sortBy === "dist") return b.dist_pct - a.dist_pct;
+        return 0;
+      });
+
+      const grid = document.getElementById("grid");
+      grid.innerHTML = "";
+
       if (!filteredRows.length) {
-        tbody.innerHTML = `<tr><td colspan="11" class="empty">No stocks match your current filters.</td></tr>`;
-        showChart(null);
+        grid.innerHTML = `<div class="empty-state">No stocks match your current filters.</div>`;
+        document.getElementById("loadMoreWrap").style.display = "none";
         return;
       }
 
-      tbody.innerHTML = filteredRows.map(r => `
-        <tr data-symbol="${r.symbol}">
-          <td><strong>${r.symbol}</strong></td>
-          <td><span class="badge ${r.tier}">${r.tier}</span></td>
-          <td>${r.event_date}</td>
-          <td>${r.days_ago === 0 ? "Today" : r.days_ago + "d"}</td>
-          <td class="${r.day_chg_pct >= 0 ? "pos" : "neg"}">${r.day_chg_pct > 0 ? "+" : ""}${r.day_chg_pct}%</td>
-          <td><strong>${r.vol_mult}x</strong></td>
-          <td>₹${r.turnover_cr.toLocaleString("en-IN")}</td>
-          <td>${r.ltp.toLocaleString("en-IN")}</td>
-          <td class="${r.dist_pct >= 0 ? "pos" : "neg"}">${r.dist_pct > 0 ? "+" : ""}${r.dist_pct}%</td>
-          <td>${r.history_yrs}y</td>
-          <td class="links" onclick="event.stopPropagation()">
-            <a href="https://www.tradingview.com/chart/?symbol=NSE%3A${encodeURIComponent(r.symbol)}" target="_blank">TV</a>
-            <a href="https://www.screener.in/company/${encodeURIComponent(r.symbol)}/consolidated/" target="_blank">SCR</a>
-          </td>
-        </tr>
-      `).join("");
+      const slice = filteredRows.slice(0, visibleCount);
+      const frag = document.createDocumentFragment();
+      for (const row of slice) frag.appendChild(buildCard(row));
+      grid.appendChild(frag);
 
-      tbody.querySelectorAll("tr").forEach((tr, idx) => {
-        tr.addEventListener("click", () => showChart(filteredRows[idx]));
-      });
-
-      const existing = filteredRows.find(r => r.symbol === selectedSymbol);
-      showChart(existing || filteredRows[0]);
+      const remaining = filteredRows.length - visibleCount;
+      const wrap = document.getElementById("loadMoreWrap");
+      if (remaining > 0) {
+        wrap.style.display = "flex";
+        document.getElementById("loadMoreBtn").textContent = `Load more (${remaining} remaining)`;
+      } else {
+        wrap.style.display = "none";
+      }
     }
+
+    function appendMore() {
+      const grid = document.getElementById("grid");
+      const nextSlice = filteredRows.slice(visibleCount, visibleCount + PAGE_SIZE);
+      visibleCount += PAGE_SIZE;
+
+      const frag = document.createDocumentFragment();
+      for (const row of nextSlice) frag.appendChild(buildCard(row));
+      grid.appendChild(frag);
+
+      const remaining = filteredRows.length - visibleCount;
+      const wrap = document.getElementById("loadMoreWrap");
+      if (remaining > 0) {
+        document.getElementById("loadMoreBtn").textContent = `Load more (${remaining} remaining)`;
+      } else {
+        wrap.style.display = "none";
+      }
+    }
+
+    // Re-draw visible charts on window resize
+    let resizeTimer;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        document.querySelectorAll(".chart-shell").forEach(shell => {
+          if (shell.dataset.drawn && shell._drawFn) shell._drawFn(-1);
+        });
+      }, 150);
+    });
 
     document.querySelectorAll("#tierPills .pill").forEach(btn => {
       btn.addEventListener("click", () => {
         document.querySelectorAll("#tierPills .pill").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         currentTier = btn.dataset.tier;
-        render();
+        render(true);
       });
     });
 
-    ["search", "candleFilter", "daysFilter", "turnoverFilter"].forEach(id => {
-      document.getElementById(id).addEventListener("input", render);
-      document.getElementById(id).addEventListener("change", render);
+    ["search", "candleFilter", "daysFilter", "turnoverFilter", "sortFilter"].forEach(id => {
+      document.getElementById(id).addEventListener("input", () => render(true));
+      document.getElementById(id).addEventListener("change", () => render(true));
     });
 
-    document.querySelectorAll("th[data-key]").forEach(th => {
-      th.addEventListener("click", () => {
-        const key = th.dataset.key;
-        if (sortKey === key) sortAsc = !sortAsc;
-        else { sortKey = key; sortAsc = key === "symbol" || key === "days_ago"; }
-        render();
-      });
+    document.getElementById("loadMoreBtn").addEventListener("click", appendMore);
+
+    document.getElementById("layoutBtn").addEventListener("click", () => {
+      singleCol = !singleCol;
+      document.getElementById("grid").classList.toggle("single-col", singleCol);
+      document.getElementById("layoutBtn").textContent = singleCol ? "1-Col" : "2-Col";
+      setTimeout(() => {
+        document.querySelectorAll(".chart-shell").forEach(shell => {
+          if (shell.dataset.drawn && shell._drawFn) shell._drawFn(-1);
+        });
+      }, 50);
     });
 
-    document.getElementById("prevBtn").addEventListener("click", () => stepSelection(-1));
-    document.getElementById("nextBtn").addEventListener("click", () => stepSelection(1));
-
-    document.addEventListener("keydown", e => {
-      const tag = document.activeElement?.tagName;
-      if (tag === "INPUT" || tag === "SELECT") return;
-      if (e.key === "ArrowDown") { e.preventDefault(); stepSelection(1); }
-      if (e.key === "ArrowUp") { e.preventDefault(); stepSelection(-1); }
-    });
+    async function init() {
+      try {
+        const res = await fetch("./data.json?t=" + Date.now());
+        if (!res.ok) throw new Error("No data.json");
+        const data = await res.json();
+        allRows = data.results || [];
+        document.getElementById("meta").textContent =
+          `${data.updated_at} · ${data.match_count} matches / ${data.scanned_count} NSE`;
+        render(true);
+      } catch (e) {
+        document.getElementById("grid").innerHTML =
+          `<div class="empty-state">No scan data yet. Run the GitHub Action workflow once to generate data.json.</div>`;
+      }
+    }
 
     init();
   </script>

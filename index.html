@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NSE Volume Footprint Screener (21D)</title>
+  <style>
+    :root {
+      --bg: #0b0e14; --card: #121722; --border: #222a3a;
+      --text: #e6edf3; --muted: #8b949e;
+      --hve: #a855f7; --hv52: #3b82f6; --hvq: #f59e0b;
+      --green: #22c55e; --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      background: var(--bg); color: var(--text); padding: 24px; line-height: 1.4;
+    }
+    .container { max-width: 1320px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 20px; }
+    h1 { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.02em; }
+    .meta { font-size: 0.85rem; color: var(--muted); }
+
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+    .stat-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-val { font-size: 1.5rem; font-weight: 700; margin-top: 4px; }
+
+    .controls {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      background: var(--card); border: 1px solid var(--border);
+      padding: 12px; border-radius: 8px; margin-bottom: 16px;
+    }
+    input, select {
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 8px 10px; font-size: 0.85rem;
+    }
+    input[type="search"] { flex: 1; min-width: 180px; }
+    .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pill {
+      background: var(--bg); color: var(--muted); border: 1px solid var(--border);
+      padding: 7px 12px; border-radius: 6px; cursor: pointer; font-size: 0.82rem; font-weight: 600;
+    }
+    .pill.active { background: #1f2937; color: #fff; border-color: #60a5fa; }
+
+    .table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { padding: 11px 12px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+    th {
+      color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase;
+      letter-spacing: 0.04em; cursor: pointer; user-select: none; background: #0f141e;
+    }
+    th:hover { color: var(--text); }
+    tr:hover td { background: rgba(255,255,255,0.03); }
+
+    .badge { padding: 3px 8px; border-radius: 4px; font-size: 0.74rem; font-weight: 700; display: inline-block; }
+    .HVE { background: rgba(168,85,247,0.18); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.4); }
+    .HV52W { background: rgba(59,130,246,0.18); color: #93c5fd; border: 1px solid rgba(59,130,246,0.4); }
+    .HVQ { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.4); }
+    .pos { color: var(--green); } .neg { color: var(--red); }
+    .links a {
+      color: #60a5fa; text-decoration: none; font-size: 0.78rem; margin-left: 6px;
+      padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px;
+    }
+    .links a:hover { background: #1f2937; }
+    .empty { text-align: center; padding: 40px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>NSE 21-Day Volume Footprint Screener</h1>
+      <div class="meta" id="meta">Loading scan data...</div>
+    </header>
+
+    <div class="stats">
+      <div class="stat-card"><div class="stat-label">Total Matches</div><div class="stat-val" id="s-total">-</div></div>
+      <div class="stat-card"><div class="stat-label" style="color:#d8b4fe">HVE (All-Time)</div><div class="stat-val" id="s-hve">-</div></div>
+      <div class="stat-card"><div class="stat-label" style="color:#93c5fd">HV52W (Yearly)</div><div class="stat-val" id="s-hv52">-</div></div>
+      <div class="stat-card"><div class="stat-label" style="color:#fcd34d">HVQ (Quarterly)</div><div class="stat-val" id="s-hvq">-</div></div>
+    </div>
+
+    <div class="controls">
+      <div class="pills" id="tierPills">
+        <button class="pill active" data-tier="ALL">All</button>
+        <button class="pill" data-tier="HVE">HVE</button>
+        <button class="pill" data-tier="HV52W">HV52W</button>
+        <button class="pill" data-tier="HVQ">HVQ</button>
+      </div>
+      <input type="search" id="search" placeholder="Filter symbol (e.g. BEL, SIKA)..." />
+      <select id="candleFilter">
+        <option value="ALL">All Candles</option>
+        <option value="GREEN">Green Day Only</option>
+        <option value="RED">Red Day Only</option>
+      </select>
+      <select id="daysFilter">
+        <option value="21">Last 21 Days</option>
+        <option value="5">Last 5 Days</option>
+        <option value="0">Today Only</option>
+      </select>
+      <select id="turnoverFilter">
+        <option value="0">Turnover: Any</option>
+        <option value="5">Turnover ≥ ₹5 Cr</option>
+        <option value="25">Turnover ≥ ₹25 Cr</option>
+        <option value="100">Turnover ≥ ₹100 Cr</option>
+      </select>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th data-key="symbol">Symbol</th>
+            <th data-key="tier">Footprint</th>
+            <th data-key="event_date">Event Date</th>
+            <th data-key="days_ago">Days Ago</th>
+            <th data-key="day_chg_pct">Event Day %</th>
+            <th data-key="vol_mult">Vol / 50D</th>
+            <th data-key="turnover_cr">Turnover (₹Cr)</th>
+            <th data-key="ltp">LTP (₹)</th>
+            <th data-key="dist_pct">vs Event Close</th>
+            <th data-key="history_yrs">Data Yrs</th>
+            <th>Charts</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    let allRows = [];
+    let currentTier = "ALL";
+    let sortKey = "days_ago";
+    let sortAsc = true;
+
+    async function init() {
+      try {
+        const res = await fetch("./data.json?t=" + Date.now());
+        if (!res.ok) throw new Error("data.json not generated yet");
+        const data = await res.json();
+        allRows = data.results || [];
+        document.getElementById("meta").textContent =
+          `Updated: ${data.updated_at} · Scanned ${data.scanned_count} NSE stocks`;
+        render();
+      } catch (e) {
+        document.getElementById("tbody").innerHTML =
+          `<tr><td colspan="11" class="empty">No scan data yet. Run the GitHub Action workflow once to generate data.json.</td></tr>`;
+      }
+    }
+
+    function render() {
+      const q = document.getElementById("search").value.trim().toUpperCase();
+      const candle = document.getElementById("candleFilter").value;
+      const maxDays = Number(document.getElementById("daysFilter").value);
+      const minTurn = Number(document.getElementById("turnoverFilter").value);
+
+      let rows = allRows.filter(r =>
+        (currentTier === "ALL" || r.tier === currentTier) &&
+        (!q || r.symbol.includes(q)) &&
+        (candle === "ALL" || r.candle === candle) &&
+        r.days_ago <= maxDays &&
+        r.turnover_cr >= minTurn
+      );
+
+      document.getElementById("s-total").textContent = rows.length;
+      document.getElementById("s-hve").textContent = rows.filter(r => r.tier === "HVE").length;
+      document.getElementById("s-hv52").textContent = rows.filter(r => r.tier === "HV52W").length;
+      document.getElementById("s-hvq").textContent = rows.filter(r => r.tier === "HVQ").length;
+
+      rows.sort((a, b) => {
+        const v1 = a[sortKey], v2 = b[sortKey];
+        if (typeof v1 === "string") return sortAsc ? v1.localeCompare(v2) : v2.localeCompare(v1);
+        return sortAsc ? v1 - v2 : v2 - v1;
+      });
+
+      const tbody = document.getElementById("tbody");
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="11" class="empty">No stocks match your current filters.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(r => `
+        <tr>
+          <td><strong>${r.symbol}</strong></td>
+          <td><span class="badge ${r.tier}">${r.tier}</span></td>
+          <td>${r.event_date}</td>
+          <td>${r.days_ago === 0 ? "Today" : r.days_ago + "d"}</td>
+          <td class="${r.day_chg_pct >= 0 ? "pos" : "neg"}">${r.day_chg_pct > 0 ? "+" : ""}${r.day_chg_pct}%</td>
+          <td><strong>${r.vol_mult}x</strong></td>
+          <td>₹${r.turnover_cr.toLocaleString("en-IN")}</td>
+          <td>${r.ltp.toLocaleString("en-IN")}</td>
+          <td class="${r.dist_pct >= 0 ? "pos" : "neg"}">${r.dist_pct > 0 ? "+" : ""}${r.dist_pct}%</td>
+          <td>${r.history_yrs}y</td>
+          <td class="links">
+            <a href="https://www.tradingview.com/chart/?symbol=NSE%3A${encodeURIComponent(r.symbol)}" target="_blank">TV</a>
+            <a href="https://www.screener.in/company/${encodeURIComponent(r.symbol)}/consolidated/" target="_blank">SCR</a>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    document.querySelectorAll("#tierPills .pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#tierPills .pill").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentTier = btn.dataset.tier;
+        render();
+      });
+    });
+
+    ["search", "candleFilter", "daysFilter", "turnoverFilter"].forEach(id => {
+      document.getElementById(id).addEventListener("input", render);
+      document.getElementById(id).addEventListener("change", render);
+    });
+
+    document.querySelectorAll("th[data-key]").forEach(th => {
+      th.addEventListener("click", () => {
+        const key = th.dataset.key;
+        if (sortKey === key) sortAsc = !sortAsc;
+        else { sortKey = key; sortAsc = key === "symbol" || key === "days_ago"; }
+        render();
+      });
+    });
+
+    init();
+  </script>
+</body>
+</html>

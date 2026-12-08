@@ -1,1 +1,3 @@
-# Screener
+yfinance>=1.6.0
+pandas>=2.2.0
+requests>=2.31.0

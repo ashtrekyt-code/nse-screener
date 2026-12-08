@@ -1,408 +1,549 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NSE Volume Footprint Screener</title>
+  <title>Footprint Tape · NSE Volume & RS Scanner</title>
   <style>
     :root {
-      --bg: #f6f8fa;
-      --card: #ffffff;
-      --border: #e5e7eb;
-      --border-strong: #d1d5db;
-      --text: #111827;
-      --subtext: #4b5563;
-      --muted: #6b7280;
-      --green: #15803d;
-      --green-soft: #ecfdf5;
-      --green-border: #bbf7d0;
-      --red: #dc2626;
-      --red-soft: #fef2f2;
-      --red-border: #fecaca;
-      --amber: #b45309;
-      --amber-soft: #fffbeb;
-      --amber-border: #fde68a;
-      --purple: #7e22ce;
-      --purple-soft: #faf5ff;
-      --purple-border: #e9d5ff;
-      --blue: #1d4ed8;
-      --blue-soft: #eff6ff;
-      --blue-border: #bfdbfe;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    /* Original Midnight Terminal Palette (Default) */
+    [data-theme="dark"] {
+      --bg: #090d13;
+      --surface: #101620;
+      --surface-2: #151d2b;
+      --border: #1e293b;
+      --border-hi: #334155;
+      --text: #f1f5f9;
+      --text-2: #cbd5e1;
+      --muted: #7c8ca3;
+      --up: #10b981;
+      --down: #f43f5e;
+      --hve: #a855f7;
+      --hv52: #06b6d4;
+      --hvq: #f59e0b;
+      --ema: #38bdf8;
+      --vol-avg: #f59e0b;
+      --grid-line: rgba(148, 163, 184, 0.08);
+      --axis-line: #1e293b;
+      --axis-text: #7c8ca3;
+      --crosshair: rgba(148, 163, 184, 0.45);
+      --spotlight-hve: rgba(168, 85, 247, 0.16);
+      --spotlight-hv52: rgba(6, 182, 212, 0.16);
+      --spotlight-hvq: rgba(245, 158, 11, 0.16);
+      --rs-elite-bg: rgba(16, 185, 129, 0.16);
+      --rs-elite-fg: #34d399;
+      --rs-strong-bg: rgba(6, 182, 212, 0.16);
+      --rs-strong-fg: #22d3ee;
+      --rs-mid-bg: rgba(148, 163, 184, 0.12);
+      --rs-mid-fg: #cbd5e1;
+      --rs-weak-bg: rgba(244, 63, 94, 0.12);
+      --rs-weak-fg: #fb7185;
+      --shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+    }
+
+    /* Optional Crisp Stone Light Palette */
+    [data-theme="light"] {
+      --bg: #f1f3f5;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #dfe4ea;
+      --border-hi: #cbd5e1;
+      --text: #0f172a;
+      --text-2: #334155;
+      --muted: #64748b;
+      --up: #059669;
+      --down: #e11d48;
+      --hve: #7c3aed;
+      --hv52: #0284c7;
+      --hvq: #d97706;
+      --ema: #0284c7;
+      --vol-avg: #d97706;
+      --grid-line: rgba(15, 23, 42, 0.06);
+      --axis-line: #e2e8f0;
+      --axis-text: #64748b;
+      --crosshair: rgba(51, 65, 85, 0.45);
+      --spotlight-hve: rgba(124, 58, 237, 0.12);
+      --spotlight-hv52: rgba(2, 132, 199, 0.12);
+      --spotlight-hvq: rgba(217, 119, 6, 0.12);
+      --rs-elite-bg: #dcfce7;
+      --rs-elite-fg: #047857;
+      --rs-strong-bg: #e0f2fe;
+      --rs-strong-fg: #0369a1;
+      --rs-mid-bg: #f1f5f9;
+      --rs-mid-fg: #334155;
+      --rs-weak-bg: #ffe4e6;
+      --rs-weak-fg: #be123c;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      font-family: var(--font-sans);
       background: var(--bg);
       color: var(--text);
       line-height: 1.4;
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Sticky Top Filter Bar */
-    .topbar {
+    /* Sticky Header & Toolbar */
+    .navbar {
       position: sticky;
       top: 0;
-      z-index: 20;
-      background: rgba(255, 255, 255, 0.94);
-      backdrop-filter: blur(8px);
+      z-index: 30;
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
-      padding: 12px 20px;
     }
-    .topbar-inner {
-      max-width: 1480px;
+    .nav-inner {
+      max-width: 1520px;
       margin: 0 auto;
+      padding: 12px 20px;
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
+      flex-direction: column;
       gap: 10px;
     }
-    .brand { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-    .brand h1 { font-size: 1.05rem; font-weight: 700; letter-spacing: -0.02em; }
-    .meta { font-size: 0.78rem; color: var(--muted); }
+    .nav-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .logo-mark {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, var(--hv52), var(--hve));
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 0.78rem;
+      letter-spacing: -0.04em;
+    }
+    .brand-title {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .meta-badge {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+    .nav-utils { display: flex; align-items: center; gap: 6px; }
+    .icon-btn {
+      background: var(--surface);
+      color: var(--text-2);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .icon-btn:hover { border-color: var(--border-hi); color: var(--text); }
 
-    .controls {
+    .filter-bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 8px;
     }
-    .pills { display: flex; gap: 4px; flex-wrap: wrap; }
-    .pill {
-      background: #fff;
-      color: var(--subtext);
-      border: 1px solid var(--border-strong);
+    .segmented {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+      flex-wrap: wrap;
+    }
+    .seg-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
       padding: 5px 10px;
-      border-radius: 999px;
-      font-size: 0.78rem;
+      border-radius: 6px;
+      font-size: 0.76rem;
       font-weight: 600;
       cursor: pointer;
-      transition: all 0.12s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
     }
-    .pill:hover { background: #f3f4f6; }
-    .pill.active {
-      background: #111827;
-      color: #fff;
-      border-color: #111827;
+    .seg-btn:hover { color: var(--text); }
+    .seg-btn.active {
+      background: var(--surface-2);
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px var(--border-hi);
     }
-    .pill .cnt { opacity: 0.7; font-weight: 500; margin-left: 3px; }
+    .seg-cnt {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      opacity: 0.72;
+    }
 
     input, select {
-      background: #fff;
+      background: var(--surface);
       color: var(--text);
-      border: 1px solid var(--border-strong);
+      border: 1px solid var(--border);
       border-radius: 7px;
-      padding: 5px 9px;
-      font-size: 0.8rem;
+      padding: 6px 10px;
+      font-size: 0.78rem;
       outline: none;
     }
-    input:focus, select:focus { border-color: var(--green); }
-    input[type="search"] { width: 165px; }
+    input:focus, select:focus { border-color: var(--hv52); }
+    input[type="search"] { width: 175px; }
 
-    /* Main Grid */
-    .page {
-      max-width: 1480px;
+    /* Grid */
+    .container {
+      max-width: 1520px;
       margin: 0 auto;
-      padding: 18px 20px 48px;
+      padding: 18px 20px 56px;
     }
     .grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 16px;
     }
-    .grid.single-col {
+    .grid.one-col {
       grid-template-columns: minmax(0, 1fr);
-      max-width: 960px;
+      max-width: 980px;
       margin: 0 auto;
     }
 
-    /* Stock Card */
+    /* Card Architecture */
     .card {
-      background: var(--card);
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px 16px 13px;
+      border-radius: 10px;
+      overflow: hidden;
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03);
-      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
     }
     .card:hover {
-      border-color: #cbd5e1;
-      box-shadow: 0 4px 14px rgba(16, 24, 40, 0.06);
+      border-color: var(--border-hi);
+      box-shadow: var(--shadow);
     }
+    .card-accent { height: 3px; width: 100%; }
+    .accent-HVE { background: linear-gradient(90deg, var(--hve), #c084fc); }
+    .accent-HV52W { background: linear-gradient(90deg, var(--hv52), #38bdf8); }
+    .accent-HVQ { background: linear-gradient(90deg, var(--hvq), #fbbf24); }
 
     /* Card Header */
-    .card-micro {
+    .card-head {
+      padding: 13px 15px 10px;
       display: flex;
       justify-content: space-between;
-      align-items: center;
-      font-size: 0.74rem;
-      color: var(--muted);
+      align-items: flex-start;
+      gap: 12px;
     }
-    .tech-link {
-      color: var(--green);
-      text-decoration: none;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-    .tech-link:hover { text-decoration: underline; }
-
-    .card-title-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .title-left {
+    .id-block { min-width: 0; }
+    .sym-row {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 8px;
       flex-wrap: wrap;
-      min-width: 0;
     }
-    .stock-name {
-      font-size: 1.08rem;
+    .ticker {
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      color: var(--text);
+    }
+    .tier-chip {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
       font-weight: 700;
-      color: #0f172a;
-      letter-spacing: -0.015em;
+      padding: 2px 6px;
+      border-radius: 4px;
+      letter-spacing: 0.04em;
     }
-    .stock-code {
+    .chip-HVE { background: color-mix(in srgb, var(--hve) 18%, transparent); color: var(--hve); }
+    .chip-HV52W { background: color-mix(in srgb, var(--hv52) 18%, transparent); color: var(--hv52); }
+    .chip-HVQ { background: color-mix(in srgb, var(--hvq) 18%, transparent); color: var(--hvq); }
+
+    .company-name {
       font-size: 0.76rem;
       color: var(--muted);
-      font-weight: 500;
-      letter-spacing: 0.02em;
-    }
-    .star-btn {
-      background: none;
-      border: none;
-      cursor: pointer;
-      font-size: 1rem;
-      line-height: 1;
-      color: #9ca3af;
-      padding: 0 2px;
-    }
-    .star-btn.starred { color: #f59e0b; }
-    .meta-tag {
-      font-size: 0.74rem;
-      color: var(--muted);
-    }
-    .price-right {
-      font-size: 0.92rem;
-      font-weight: 700;
+      margin-top: 2px;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 320px;
     }
-    .pos { color: var(--green); }
-    .neg { color: var(--red); }
 
-    .card-links {
+    .right-cluster {
       display: flex;
       align-items: center;
       gap: 10px;
-      font-size: 0.78rem;
-      margin-top: -3px;
+      flex-shrink: 0;
     }
-    .card-links a {
-      color: #166534;
-      text-decoration: underline;
-      text-underline-offset: 3px;
-      text-decoration-color: rgba(22, 101, 52, 0.45);
-    }
-    .card-links a:hover { color: #14532d; }
-    .dot-sep { color: #d1d5db; }
-
-    /* OHLCV Live Readout */
-    .ohlc-box {
-      font-size: 0.75rem;
-      color: var(--subtext);
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      margin-top: 2px;
+    .price-block {
+      text-align: right;
+      font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
     }
-    .ohlc-line {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 7px;
-      align-items: center;
-    }
-    .ohlc-line strong { color: #111827; font-weight: 600; }
-    .ohlc-lbl { color: var(--muted); }
+    .ltp { font-size: 0.98rem; font-weight: 700; color: var(--text); }
+    .chg { font-size: 0.74rem; font-weight: 600; }
+    .up { color: var(--up); }
+    .down { color: var(--down); }
 
-    /* Attached Canvas Chart */
-    .chart-shell {
+    /* RS Rating Dial Box */
+    .rs-box {
+      min-width: 52px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      text-align: center;
+      font-family: var(--font-mono);
+      border: 1px solid transparent;
+    }
+    .rs-lbl { font-size: 0.6rem; font-weight: 700; letter-spacing: 0.08em; opacity: 0.85; display: block; line-height: 1; }
+    .rs-val { font-size: 1.05rem; font-weight: 800; line-height: 1.25; }
+    .rs-elite { background: var(--rs-elite-bg); color: var(--rs-elite-fg); border-color: color-mix(in srgb, var(--rs-elite-fg) 30%, transparent); }
+    .rs-strong { background: var(--rs-strong-bg); color: var(--rs-strong-fg); border-color: color-mix(in srgb, var(--rs-strong-fg) 30%, transparent); }
+    .rs-mid { background: var(--rs-mid-bg); color: var(--rs-mid-fg); border-color: var(--border); }
+    .rs-weak { background: var(--rs-weak-bg); color: var(--rs-weak-fg); border-color: color-mix(in srgb, var(--rs-weak-fg) 25%, transparent); }
+
+    /* 4-Cell KPI Strip */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .kpi {
+      padding: 7px 12px;
+      border-right: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi:last-child { border-right: none; }
+    .kpi-k {
+      font-size: 0.64rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .kpi-v {
+      font-family: var(--font-mono);
+      font-size: 0.79rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 1px;
+    }
+
+    /* Live Tape Strip inside Chart Container */
+    .chart-zone {
+      padding: 8px 12px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .tape-readout {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .tape-left { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .tape-left strong { color: var(--text-2); font-weight: 600; }
+    .tape-legend { display: flex; gap: 10px; font-size: 0.67rem; }
+    .leg-ema { color: var(--ema); }
+    .leg-vavg { color: var(--vol-avg); }
+
+    .chart-canvas-wrap {
       position: relative;
       width: 100%;
-      height: 245px;
-      margin-top: 2px;
+      height: 235px;
       cursor: crosshair;
       user-select: none;
     }
-    .chart-shell canvas {
-      display: block;
-      width: 100%;
+    .chart-canvas-wrap canvas { display: block; width: 100%; height: 100%; }
+    .chart-fallback {
       height: 100%;
-    }
-    .chart-missing {
-      height: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      display: grid;
+      place-items: center;
       text-align: center;
       font-size: 0.8rem;
       color: var(--muted);
-      background: #f9fafb;
-      border: 1px dashed var(--border-strong);
-      border-radius: 8px;
+      border: 1px dashed var(--border-hi);
+      border-radius: 6px;
       padding: 16px;
     }
 
-    /* Footer Pills */
-    .card-footer-top, .card-footer-bottom {
+    /* Card Footer */
+    .card-foot {
+      padding: 8px 14px;
+      border-top: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
-    }
-    .card-footer-top {
-      padding-top: 4px;
-    }
-    .card-footer-bottom {
-      padding-top: 8px;
-      border-top: 1px solid #f1f5f9;
-      font-size: 0.76rem;
+      font-size: 0.74rem;
       color: var(--muted);
     }
-    .pill-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-
-    .tag-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 3px 9px;
-      border-radius: 6px;
-      font-size: 0.74rem;
-      font-weight: 600;
-      border: 1px solid var(--border);
-      background: #f9fafb;
-      color: var(--subtext);
-    }
-    .tag-HVE { background: var(--purple-soft); color: var(--purple); border-color: var(--purple-border); }
-    .tag-HV52W { background: var(--blue-soft); color: var(--blue); border-color: var(--blue-border); }
-    .tag-HVQ { background: var(--amber-soft); color: var(--amber); border-color: var(--amber-border); }
-    .tag-green { background: var(--green-soft); color: var(--green); border-color: var(--green-border); }
-    .tag-red { background: var(--red-soft); color: var(--red); border-color: var(--red-border); }
-    .tag-amber { background: var(--amber-soft); color: var(--amber); border-color: var(--amber-border); }
-
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 3px 10px;
-      border-radius: 999px;
-      font-size: 0.74rem;
-      font-weight: 600;
-    }
-    .status-up { background: var(--green-soft); color: var(--green); }
-    .status-flat { background: #f3f4f6; color: var(--subtext); }
-    .status-down { background: var(--red-soft); color: var(--red); }
-
-    .load-more-wrap {
+    .foot-meta {
       display: flex;
-      justify-content: center;
-      margin-top: 22px;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
     }
-    .load-more-btn {
-      background: #fff;
-      color: #111827;
-      border: 1px solid var(--border-strong);
-      padding: 9px 20px;
+    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+    .dot-up { background: var(--up); }
+    .dot-down { background: var(--down); }
+
+    .foot-actions { display: flex; align-items: center; gap: 6px; }
+    .action-btn {
+      background: var(--surface-2);
+      color: var(--text-2);
+      border: 1px solid var(--border);
+      padding: 4px 9px;
+      border-radius: 5px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .action-btn:hover { border-color: var(--border-hi); color: var(--text); }
+    .action-btn.saved {
+      color: #f59e0b;
+      border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.1);
+    }
+
+    .more-wrap { display: flex; justify-content: center; margin-top: 22px; }
+    .more-btn {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border-hi);
+      padding: 9px 22px;
       border-radius: 8px;
-      font-size: 0.85rem;
+      font-size: 0.82rem;
       font-weight: 600;
       cursor: pointer;
     }
-    .load-more-btn:hover { background: #f3f4f6; }
+    .more-btn:hover { background: var(--surface-2); }
 
-    .empty-state {
+    .empty {
       grid-column: 1 / -1;
-      background: #fff;
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 10px;
       padding: 48px 20px;
       text-align: center;
       color: var(--muted);
-      font-size: 0.92rem;
     }
 
-    @media (max-width: 980px) {
+    @media (max-width: 1020px) {
       .grid { grid-template-columns: minmax(0, 1fr); }
     }
-    @media (max-width: 600px) {
-      .topbar { padding: 10px 12px; }
-      .page { padding: 12px 12px 36px; }
-      .card { padding: 12px; }
-      .chart-shell { height: 215px; }
+    @media (max-width: 640px) {
+      .nav-inner { padding: 10px 12px; }
+      .container { padding: 12px 12px 40px; }
+      .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .kpi:nth-child(2) { border-right: none; }
+      .kpi:nth-child(1), .kpi:nth-child(2) { border-bottom: 1px solid var(--border); }
+      .chart-canvas-wrap { height: 210px; }
       input[type="search"] { width: 100%; }
     }
   </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand">
-        <h1>NSE Volume Footprint</h1>
-        <span class="meta" id="meta">Loading scan data...</span>
-      </div>
-      <div class="controls">
-        <div class="pills" id="tierPills">
-          <button class="pill active" data-tier="ALL">All <span class="cnt" id="c-all"></span></button>
-          <button class="pill" data-tier="HVE">HVE <span class="cnt" id="c-hve"></span></button>
-          <button class="pill" data-tier="HV52W">HV52W <span class="cnt" id="c-hv52"></span></button>
-          <button class="pill" data-tier="HVQ">HVQ <span class="cnt" id="c-hvq"></span></button>
-          <button class="pill" data-tier="STARRED">★ Saved <span class="cnt" id="c-star"></span></button>
+  <header class="navbar">
+    <div class="nav-inner">
+      <div class="nav-top">
+        <div class="brand-group">
+          <div class="logo-mark">VF</div>
+          <span class="brand-title">Footprint Tape</span>
+          <span class="meta-badge" id="meta">Loading scan...</span>
         </div>
-        <input type="search" id="search" placeholder="Search symbol..." />
+        <div class="nav-utils">
+          <button class="icon-btn" id="layoutBtn" title="Switch grid columns">2-Col</button>
+          <button class="icon-btn" id="themeBtn" title="Switch Light / Dark theme">Light Mode</button>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <div class="segmented" id="tierTabs">
+          <button class="seg-btn active" data-tier="ALL">All <span class="seg-cnt" id="c-all"></span></button>
+          <button class="seg-btn" data-tier="HVE">HVE <span class="seg-cnt" id="c-hve"></span></button>
+          <button class="seg-btn" data-tier="HV52W">HV52W <span class="seg-cnt" id="c-hv52"></span></button>
+          <button class="seg-btn" data-tier="HVQ">HVQ <span class="seg-cnt" id="c-hvq"></span></button>
+          <button class="seg-btn" data-tier="SAVED">★ Saved <span class="seg-cnt" id="c-saved"></span></button>
+        </div>
+
+        <input type="search" id="search" placeholder="Filter symbol / name..." />
+
+        <select id="rsFilter">
+          <option value="0">RS Rating: Any</option>
+          <option value="70">RS ≥ 70</option>
+          <option value="80">RS ≥ 80</option>
+          <option value="90">RS ≥ 90 (Leaders)</option>
+        </select>
+
         <select id="candleFilter">
           <option value="ALL">All Candles</option>
-          <option value="GREEN">Green Footprint</option>
-          <option value="RED">Red Footprint</option>
+          <option value="GREEN">Green Day</option>
+          <option value="RED">Red Day</option>
         </select>
+
         <select id="daysFilter">
           <option value="21">Last 21D</option>
           <option value="10">Last 10D</option>
           <option value="5">Last 5D</option>
           <option value="0">Today</option>
         </select>
+
         <select id="turnoverFilter">
           <option value="0">Turnover: Any</option>
           <option value="5">≥ ₹5 Cr</option>
           <option value="25">≥ ₹25 Cr</option>
           <option value="100">≥ ₹100 Cr</option>
         </select>
+
         <select id="sortFilter">
+          <option value="rs">Sort: RS Rating (High)</option>
           <option value="recent">Sort: Most Recent</option>
           <option value="tier">Sort: Footprint Tier</option>
-          <option value="vol_mult">Sort: Rel Vol (High)</option>
+          <option value="vol_mult">Sort: Vol Surge (High)</option>
           <option value="turnover">Sort: Turnover (High)</option>
-          <option value="dist">Sort: Strongest Follow-through</option>
+          <option value="dist">Sort: Follow-Through</option>
         </select>
-        <button class="pill" id="layoutBtn" title="Toggle 1 or 2 columns">2-Col</button>
       </div>
     </div>
   </header>
 
-  <main class="page">
+  <main class="container">
     <div class="grid" id="grid"></div>
-    <div class="load-more-wrap" id="loadMoreWrap" style="display:none">
-      <button class="load-more-btn" id="loadMoreBtn">Load more charts</button>
+    <div class="more-wrap" id="moreWrap" style="display:none">
+      <button class="more-btn" id="moreBtn">Load more charts</button>
     </div>
   </main>
 
@@ -412,39 +553,37 @@
     let filteredRows = [];
     let visibleCount = PAGE_SIZE;
     let currentTier = "ALL";
-    let singleCol = false;
-    let starredSet = new Set(JSON.parse(localStorage.getItem("nse_vf_stars") || "[]"));
+    let oneCol = false;
+    let savedSet = new Set(JSON.parse(localStorage.getItem("ft_saved_syms") || "[]"));
 
-    const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const savedTheme = localStorage.getItem("ft_theme") || "dark";
+    document.documentElement.setAttribute("data-theme", savedTheme);
+    document.getElementById("themeBtn").textContent = savedTheme === "dark" ? "Light Mode" : "Dark Mode";
+
     const TIER_RANK = { HVE: 0, HV52W: 1, HVQ: 2 };
-    const TIER_CHART_COLOR = { HVE: "#7e22ce", HV52W: "#0f766e", HVQ: "#475569" };
-    const TIER_FULL = {
-      HVE: "Highest Volume Ever",
-      HV52W: "Highest Volume in 52W",
-      HVQ: "Highest Volume in Quarter"
-    };
+    const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
     const observer = new IntersectionObserver((entries) => {
       entries.forEach(entry => {
         if (entry.isIntersecting) {
-          const shell = entry.target;
-          if (!shell.dataset.drawn) {
-            shell.dataset.drawn = "1";
-            if (shell._drawFn) shell._drawFn(-1);
+          const el = entry.target;
+          if (!el.dataset.drawn) {
+            el.dataset.drawn = "1";
+            if (el._drawFn) el._drawFn(-1);
           }
         }
       });
     }, { rootMargin: "260px 0px" });
 
-    function saveStars() {
-      localStorage.setItem("nse_vf_stars", JSON.stringify([...starredSet]));
+    function cssVar(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     }
 
     function fmtNum(n) {
       return Number(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
-    function fmtPriceCompact(n) {
+    function fmtCompact(n) {
       if (n >= 1000) return Number(n).toLocaleString("en-IN", { maximumFractionDigits: 1 });
       return Number(n).toLocaleString("en-IN", { maximumFractionDigits: 2 });
     }
@@ -456,88 +595,104 @@
       return String(Math.round(v));
     }
 
-    function fmtDateLong(iso) {
-      const d = new Date(iso + "T00:00:00");
-      const dd = String(d.getDate()).padStart(2, "0");
-      const mm = String(d.getMonth() + 1).padStart(2, "0");
-      return `${DAYS[d.getDay()]}, ${dd}/${mm}/${d.getFullYear()}`;
+    function fmtDateShort(iso) {
+      const [y, m, d] = iso.split("-");
+      return `${Number(d)} ${MONTHS[Number(m) - 1]} ${y.slice(2)}`;
     }
 
-    function fmtDateAxis(iso) {
-      const [, mm, dd] = iso.split("-");
-      const yy = iso.slice(2, 4);
-      return `${dd}/${mm}/${yy}`;
+    function rsClass(rs) {
+      if (rs == null) return "rs-mid";
+      if (rs >= 90) return "rs-elite";
+      if (rs >= 75) return "rs-strong";
+      if (rs >= 50) return "rs-mid";
+      return "rs-weak";
     }
 
-    function computeBarStats(bars) {
-      const avgVol = new Array(bars.length).fill(0);
-      let running = 0;
-      const win = 50;
-      for (let i = 0; i < bars.length; i++) {
-        running += bars[i][5];
-        if (i >= win) running -= bars[i - win][5];
-        const count = Math.min(i + 1, win);
-        avgVol[i] = running / count;
+    function computeIndicators(bars) {
+      const n = bars.length;
+      const avgVol = new Array(n).fill(0);
+      const ema20 = new Array(n).fill(null);
+
+      let sumV = 0;
+      const vWin = 50;
+      for (let i = 0; i < n; i++) {
+        sumV += bars[i][5];
+        if (i >= vWin) sumV -= bars[i - vWin][5];
+        avgVol[i] = sumV / Math.min(i + 1, vWin);
       }
-      return avgVol;
+
+      const period = 20;
+      if (n >= period) {
+        const k = 2 / (period + 1);
+        let ema = 0;
+        for (let i = 0; i < period; i++) ema += bars[i][4];
+        ema /= period;
+        ema20[period - 1] = ema;
+        for (let i = period; i < n; i++) {
+          ema = bars[i][4] * k + ema * (1 - k);
+          ema20[i] = ema;
+        }
+      }
+      return { avgVol, ema20 };
     }
 
-    function renderReadout(el, row, bars, avgVols, idx) {
+    function updateTape(el, bars, avgVol, idx) {
       const i = idx >= 0 && idx < bars.length ? idx : bars.length - 1;
       const b = bars[i];
-      const prevClose = i > 0 ? bars[i - 1][4] : b[1];
-      const chgPct = prevClose ? ((b[4] - prevClose) / prevClose) * 100 : 0;
-      const relVol = avgVols[i] > 0 ? b[5] / avgVols[i] : 0;
-      const cls = chgPct >= 0 ? "pos" : "neg";
-      const sign = chgPct > 0 ? "+" : "";
+      const prevC = i > 0 ? bars[i - 1][4] : b[1];
+      const chg = prevC ? ((b[4] - prevC) / prevC) * 100 : 0;
+      const rel = avgVol[i] > 0 ? b[5] / avgVol[i] : 0;
+      const cls = chg >= 0 ? "up" : "down";
+      const sgn = chg > 0 ? "+" : "";
 
       el.innerHTML = `
-        <div class="ohlc-line">
-          <strong>${fmtDateLong(b[0])}</strong>
-          <span><span class="ohlc-lbl">O</span> ${fmtNum(b[1])}</span>
-          <span><span class="ohlc-lbl">H</span> ${fmtNum(b[2])}</span>
-          <span><span class="ohlc-lbl">L</span> ${fmtNum(b[3])}</span>
-          <span><span class="ohlc-lbl">C</span> <strong>${fmtNum(b[4])}</strong></span>
-          <span class="${cls}">(${sign}${chgPct.toFixed(2)}%)</span>
+        <div class="tape-left">
+          <strong>${fmtDateShort(b[0])}</strong>
+          <span>O <strong>${fmtNum(b[1])}</strong></span>
+          <span>H <strong>${fmtNum(b[2])}</strong></span>
+          <span>L <strong>${fmtNum(b[3])}</strong></span>
+          <span>C <strong class="${cls}">${fmtNum(b[4])} (${sgn}${chg.toFixed(2)}%)</strong></span>
+          <span>V <strong>${fmtVol(b[5])}</strong> (${rel.toFixed(1)}×)</span>
         </div>
-        <div class="ohlc-line">
-          <span><span class="ohlc-lbl">Vol</span> <strong>${fmtVol(b[5])}</strong></span>
-          <span><span class="ohlc-lbl">Rel vol</span> <strong>${relVol.toFixed(2)}×</strong></span>
-          <span><span class="ohlc-lbl">Event Turnover</span> <strong>₹${row.turnover_cr} Cr</strong></span>
+        <div class="tape-legend">
+          <span class="leg-ema">— 20 EMA</span>
+          <span class="leg-vavg">— 50D Vol</span>
         </div>
       `;
     }
 
-    function attachChart(shell, readoutEl, row) {
+    function attachChart(wrap, tapeEl, row) {
       const bars = row.bars;
       if (!bars || bars.length < 5) {
-        shell.innerHTML = `<div class="chart-missing">Chart candles missing in data.json.<br/>Update scan.py and run the GitHub Action workflow once.</div>`;
+        wrap.innerHTML = `<div class="chart-fallback">Chart candles not yet in data.json.<br/>Run the GitHub Action workflow once.</div>`;
         return;
       }
 
       const canvas = document.createElement("canvas");
-      shell.appendChild(canvas);
-      const avgVols = computeBarStats(bars);
-      renderReadout(readoutEl, row, bars, avgVols, bars.length - 1);
+      wrap.appendChild(canvas);
+      const { avgVol, ema20 } = computeIndicators(bars);
+      updateTape(tapeEl, bars, avgVol, bars.length - 1);
 
       const eventIdx = bars.findIndex(b => b[0] === row.event_date);
       const eventHigh = eventIdx >= 0 ? bars[eventIdx][2] : row.event_close;
 
-      // Pre-calc ranges
       let minP = Infinity, maxP = -Infinity, maxV = 0;
-      for (const b of bars) {
-        if (b[3] < minP) minP = b[3];
-        if (b[2] > maxP) maxP = b[2];
-        if (b[5] > maxV) maxV = b[5];
+      for (let i = 0; i < bars.length; i++) {
+        if (bars[i][3] < minP) minP = bars[i][3];
+        if (bars[i][2] > maxP) maxP = bars[i][2];
+        if (bars[i][5] > maxV) maxV = bars[i][5];
+        if (ema20[i] != null) {
+          if (ema20[i] < minP) minP = ema20[i];
+          if (ema20[i] > maxP) maxP = ema20[i];
+        }
       }
       if (eventHigh > maxP) maxP = eventHigh;
-      if (eventHigh < minP) minP = eventHigh;
       const pSpan = maxP - minP || maxP * 0.05 || 1;
-      const yMin = minP - pSpan * 0.08;
-      const yMax = maxP + pSpan * 0.14;
+      const yMin = minP - pSpan * 0.07;
+      const yMax = maxP + pSpan * 0.09;
 
       function draw(hoverIdx = -1) {
-        const rect = shell.getBoundingClientRect();
+        const rect = wrap.getBoundingClientRect();
         const W = Math.max(260, Math.floor(rect.width));
         const H = Math.max(180, Math.floor(rect.height));
         const dpr = window.devicePixelRatio || 1;
@@ -551,132 +706,134 @@
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, W, H);
 
-        const padTop = 18;
-        const padBottom = 22;
+        const cUp = cssVar("--up");
+        const cDown = cssVar("--down");
+        const cEma = cssVar("--ema");
+        const cVavg = cssVar("--vol-avg");
+        const cGrid = cssVar("--grid-line");
+        const cAxis = cssVar("--axis-line");
+        const cAxisText = cssVar("--axis-text");
+        const cCross = cssVar("--crosshair");
+        const cTier = row.tier === "HVE" ? cssVar("--hve") : (row.tier === "HV52W" ? cssVar("--hv52") : cssVar("--hvq"));
+        const cSpot = row.tier === "HVE" ? cssVar("--spotlight-hve") : (row.tier === "HV52W" ? cssVar("--spotlight-hv52") : cssVar("--spotlight-hvq"));
+
+        const padTop = 8;
         const padLeft = 4;
-        const padRight = 50;
+        const padRight = 56;
+        const padBottom = 20;
+        const volH = 50;
+        const gapH = 10;
         const plotW = W - padLeft - padRight;
-        const volH = 44;
         const priceTop = padTop;
-        const priceBottom = H - padBottom - volH - 12;
+        const priceBottom = H - padBottom - volH - gapH;
         const priceH = Math.max(60, priceBottom - priceTop);
+        const volTop = priceBottom + gapH;
         const volBottom = H - padBottom;
 
         const step = plotW / bars.length;
-        const candleW = Math.max(1.5, Math.min(5.5, step * 0.65));
-
+        const candleW = Math.max(1.5, Math.min(5.5, step * 0.66));
         const xOf = (i) => padLeft + (i + 0.5) * step;
         const yOf = (p) => priceTop + ((yMax - p) / (yMax - yMin)) * priceH;
+        const yVol = (v) => volBottom - (maxV > 0 ? (v / maxV) * volH : 0);
 
-        // Subtle horizontal grid + right Y-axis price labels
-        ctx.font = '10.5px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+        // Vertical translucent spotlight band on the footprint day
+        if (eventIdx >= 0) {
+          const bandW = Math.max(7, step * 2.2);
+          ctx.fillStyle = cSpot;
+          ctx.fillRect(xOf(eventIdx) - bandW / 2, priceTop, bandW, volBottom - priceTop);
+        }
+
+        // Price grid & right Y-axis labels
+        ctx.font = '10px ui-monospace, Menlo, Consolas, monospace';
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
         const ticks = 4;
         for (let t = 0; t <= ticks; t++) {
           const val = yMin + ((yMax - yMin) * t) / ticks;
           const y = Math.round(yOf(val)) + 0.5;
-          ctx.strokeStyle = "#f1f5f9";
+          ctx.strokeStyle = cGrid;
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.moveTo(padLeft, y);
           ctx.lineTo(W - padRight, y);
           ctx.stroke();
 
-          ctx.fillStyle = "#6b7280";
-          ctx.fillText(fmtPriceCompact(val), W - padRight + 6, y);
+          ctx.fillStyle = cAxisText;
+          ctx.fillText(fmtCompact(val), W - padRight + 6, y);
         }
 
-        // Bottom X-axis baseline + date ticks
-        ctx.strokeStyle = "#e5e7eb";
+        // Pane separator line between Price and Volume
+        ctx.strokeStyle = cAxis;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padLeft, Math.round(priceBottom + gapH / 2) + 0.5);
+        ctx.lineTo(W - padRight, Math.round(priceBottom + gapH / 2) + 0.5);
+        ctx.stroke();
+
+        // Bottom X-axis baseline & date labels
         ctx.beginPath();
         ctx.moveTo(padLeft, volBottom + 0.5);
         ctx.lineTo(W - padRight, volBottom + 0.5);
         ctx.stroke();
 
-        ctx.fillStyle = "#6b7280";
+        ctx.fillStyle = cAxisText;
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
-        const tickCount = W < 420 ? 3 : 4;
-        for (let k = 1; k <= tickCount; k++) {
-          const idx = Math.floor((bars.length * k) / (tickCount + 1));
-          if (bars[idx]) {
-            ctx.fillText(fmtDateAxis(bars[idx][0]), xOf(idx), volBottom + 5);
-          }
+        const dTicks = W < 420 ? 3 : 4;
+        for (let k = 1; k <= dTicks; k++) {
+          const idx = Math.floor((bars.length * k) / (dTicks + 1));
+          if (bars[idx]) ctx.fillText(fmtDateShort(bars[idx][0]), xOf(idx), volBottom + 5);
         }
 
-        // Volume Histogram
-        for (let i = 0; i < bars.length; i++) {
-          const b = bars[i];
-          const isUp = b[4] >= b[1];
-          const isEvent = i === eventIdx;
-          const vh = maxV > 0 ? Math.max(1.5, (b[5] / maxV) * volH) : 0;
-          const x = xOf(i) - candleW / 2;
-          const y = volBottom - vh;
-
-          if (isEvent) {
-            ctx.fillStyle = TIER_CHART_COLOR[row.tier] || "#15803d";
-          } else {
-            ctx.fillStyle = isUp ? "rgba(22, 163, 74, 0.34)" : "rgba(220, 38, 38, 0.34)";
-          }
-          ctx.fillRect(x, y, candleW, vh);
-        }
-
-        // Footprint volume label directly above the peak volume bar (like HVY / HVQ in screenshot)
-        if (eventIdx >= 0) {
-          const ex = xOf(eventIdx);
-          const evh = maxV > 0 ? (bars[eventIdx][5] / maxV) * volH : 0;
-          const ey = volBottom - evh - 4;
-          const label = row.tier === "HV52W" ? "HVY" : row.tier;
-          ctx.font = '700 9.5px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
-          ctx.fillStyle = TIER_CHART_COLOR[row.tier] || "#0f766e";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "bottom";
-          const clampedX = Math.max(padLeft + 14, Math.min(W - padRight - 14, ex));
-          ctx.fillText(label, clampedX, ey);
-        }
-
-        // Event High horizontal dashed line + green pill badge (matches "pivot ₹..." style)
-        const py = Math.round(yOf(eventHigh)) + 0.5;
+        // Footprint High dashed reference line + compact right-axis price tag
+        const eY = Math.round(yOf(eventHigh)) + 0.5;
         ctx.save();
-        ctx.strokeStyle = "#15803d";
-        ctx.lineWidth = 1.1;
-        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = cTier;
+        ctx.globalAlpha = 0.72;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
         ctx.beginPath();
-        ctx.moveTo(padLeft, py);
-        ctx.lineTo(W - padRight, py);
+        ctx.moveTo(padLeft, eY);
+        ctx.lineTo(W - padRight, eY);
         ctx.stroke();
         ctx.restore();
 
-        const pillText = `event high ₹${fmtPriceCompact(eventHigh)}`;
-        ctx.font = '600 10px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
-        const tw = ctx.measureText(pillText).width;
-        const pillW = tw + 12;
-        const pillH = 16;
-        const pillX = padLeft + 2;
-        const pillY = Math.max(2, py - pillH - 2);
-
-        ctx.fillStyle = "#15803d";
+        // Right-axis pill for Footprint High
+        const tagText = fmtCompact(eventHigh);
+        const tagY = Math.max(priceTop + 7, Math.min(priceBottom - 7, eY));
+        ctx.fillStyle = cTier;
         ctx.beginPath();
-        ctx.roundRect(pillX, pillY, pillW, pillH, 3);
+        ctx.roundRect(W - padRight + 2, tagY - 7.5, padRight - 4, 15, 3);
         ctx.fill();
         ctx.fillStyle = "#ffffff";
-        ctx.textAlign = "left";
+        ctx.font = '700 9.5px ui-monospace, Menlo, Consolas, monospace';
+        ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(pillText, pillX + 6, pillY + pillH / 2 + 0.5);
+        ctx.fillText(tagText, W - padRight / 2, tagY + 0.5);
+
+        // 20 EMA Line
+        ctx.save();
+        ctx.strokeStyle = cEma;
+        ctx.lineWidth = 1.25;
+        ctx.globalAlpha = 0.82;
+        ctx.beginPath();
+        let started = false;
+        for (let i = 0; i < bars.length; i++) {
+          if (ema20[i] == null) continue;
+          const x = xOf(i), y = yOf(ema20[i]);
+          if (!started) { ctx.moveTo(x, y); started = true; }
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.restore();
 
         // Candlesticks
         for (let i = 0; i < bars.length; i++) {
           const [, o, h, l, c] = bars[i];
-          const isUp = c >= o;
-          const color = isUp ? "#16a34a" : "#dc2626";
+          const color = c >= o ? cUp : cDown;
           const cx = Math.round(xOf(i)) + 0.5;
-          const yh = yOf(h);
-          const yl = yOf(l);
-          const yo = yOf(o);
-          const yc = yOf(c);
+          const yh = yOf(h), yl = yOf(l), yo = yOf(o), yc = yOf(c);
 
-          // Wick
           ctx.strokeStyle = color;
           ctx.lineWidth = 1;
           ctx.beginPath();
@@ -684,29 +841,45 @@
           ctx.lineTo(cx, yl);
           ctx.stroke();
 
-          // Body
-          const top = Math.min(yo, yc);
-          const bh = Math.max(1.2, Math.abs(yc - yo));
           ctx.fillStyle = color;
-          ctx.fillRect(xOf(i) - candleW / 2, top, candleW, bh);
+          ctx.fillRect(xOf(i) - candleW / 2, Math.min(yo, yc), candleW, Math.max(1.2, Math.abs(yc - yo)));
         }
 
-        // Small accent dot above the footprint candle
-        if (eventIdx >= 0) {
-          const ex = xOf(eventIdx);
-          const ehY = yOf(bars[eventIdx][2]) - 6;
-          ctx.fillStyle = TIER_CHART_COLOR[row.tier] || "#15803d";
-          ctx.beginPath();
-          ctx.arc(ex, Math.max(6, ehY), 2.8, 0, Math.PI * 2);
-          ctx.fill();
+        // Volume Histogram
+        for (let i = 0; i < bars.length; i++) {
+          const b = bars[i];
+          const isEvent = i === eventIdx;
+          const isUp = b[4] >= b[1];
+          const yTop = yVol(b[5]);
+          const vh = Math.max(1.5, volBottom - yTop);
+
+          ctx.save();
+          ctx.fillStyle = isEvent ? cTier : (isUp ? cUp : cDown);
+          ctx.globalAlpha = isEvent ? 0.95 : 0.36;
+          ctx.fillRect(xOf(i) - candleW / 2, yTop, candleW, vh);
+          ctx.restore();
         }
 
-        // Hover crosshair
+        // 50D Average Volume Overlay Line
+        ctx.save();
+        ctx.strokeStyle = cVavg;
+        ctx.lineWidth = 1.1;
+        ctx.globalAlpha = 0.75;
+        ctx.beginPath();
+        for (let i = 0; i < bars.length; i++) {
+          const x = xOf(i), y = yVol(avgVol[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // Hover Crosshair
         if (hoverIdx >= 0 && hoverIdx < bars.length) {
           const hx = Math.round(xOf(hoverIdx)) + 0.5;
           const hy = Math.round(yOf(bars[hoverIdx][4])) + 0.5;
           ctx.save();
-          ctx.strokeStyle = "rgba(100, 116, 139, 0.55)";
+          ctx.strokeStyle = cCross;
           ctx.lineWidth = 1;
           ctx.setLineDash([3, 3]);
           ctx.beginPath();
@@ -719,21 +892,21 @@
         }
       }
 
-      shell._drawFn = draw;
-      observer.observe(shell);
+      wrap._drawFn = draw;
+      observer.observe(wrap);
 
-      shell.addEventListener("mousemove", (e) => {
-        const rect = shell.getBoundingClientRect();
-        const plotW = rect.width - 54;
+      wrap.addEventListener("mousemove", (e) => {
+        const rect = wrap.getBoundingClientRect();
+        const plotW = rect.width - 60;
         const relX = e.clientX - rect.left - 4;
         const idx = Math.max(0, Math.min(bars.length - 1, Math.floor((relX / plotW) * bars.length)));
         draw(idx);
-        renderReadout(readoutEl, row, bars, avgVols, idx);
+        updateTape(tapeEl, bars, avgVol, idx);
       });
 
-      shell.addEventListener("mouseleave", () => {
+      wrap.addEventListener("mouseleave", () => {
         draw(-1);
-        renderReadout(readoutEl, row, bars, avgVols, bars.length - 1);
+        updateTape(tapeEl, bars, avgVol, bars.length - 1);
       });
     }
 
@@ -744,138 +917,145 @@
       const bars = row.bars || [];
       const lastBar = bars.length ? bars[bars.length - 1] : null;
       const prevBar = bars.length > 1 ? bars[bars.length - 2] : null;
-      const todayChg = lastBar && prevBar && prevBar[4]
+      const dayChg = lastBar && prevBar && prevBar[4]
         ? ((lastBar[4] - prevBar[4]) / prevBar[4]) * 100
         : row.day_chg_pct;
-      const todaySign = todayChg > 0 ? "+" : "";
-      const todayCls = todayChg >= 0 ? "pos" : "neg";
-
-      const eventIdx = bars.findIndex(b => b[0] === row.event_date);
-      const eventHigh = eventIdx >= 0 ? bars[eventIdx][2] : row.event_close;
-      const aboveEventHigh = row.ltp >= eventHigh;
-      const isStarred = starredSet.has(row.symbol);
-
-      const statusClass = row.dist_pct >= 2 ? "status-up" : (row.dist_pct <= -3 ? "status-down" : "status-flat");
-      const statusText = aboveEventHigh
-        ? "Above event high"
-        : (row.dist_pct >= -2 ? "Holding near event" : "Pullback from event");
+      const chgSign = dayChg > 0 ? "+" : "";
+      const chgCls = dayChg >= 0 ? "up" : "down";
+      const distCls = row.dist_pct >= 0 ? "up" : "down";
+      const isSaved = savedSet.has(row.symbol);
+      const rsVal = row.rs_rating != null ? row.rs_rating : "—";
 
       const tvUrl = `https://www.tradingview.com/chart/?symbol=NSE%3A${encodeURIComponent(row.symbol)}`;
       const scrUrl = `https://www.screener.in/company/${encodeURIComponent(row.symbol)}/consolidated/`;
 
       card.innerHTML = `
-        <div class="card-micro">
-          <span>${TIER_FULL[row.tier]} · ${row.days_ago === 0 ? "Today" : row.days_ago + "d ago"}</span>
-          <a class="tech-link" href="${tvUrl}" target="_blank" rel="noopener">Tech chart ›</a>
-        </div>
+        <div class="card-accent accent-${row.tier}"></div>
 
-        <div class="card-title-row">
-          <div class="title-left">
-            <span class="stock-name">${row.symbol}</span>
-            <span class="stock-code">NSE</span>
-            <button class="star-btn ${isStarred ? "starred" : ""}" title="Save to Watchlist">${isStarred ? "★" : "☆"}</button>
-            <span class="meta-tag">${row.history_yrs}y data</span>
+        <div class="card-head">
+          <div class="id-block">
+            <div class="sym-row">
+              <span class="ticker">${row.symbol}</span>
+              <span class="tier-chip chip-${row.tier}">${row.tier}</span>
+            </div>
+            <div class="company-name" title="${row.name || row.symbol}">${row.name || "NSE Equity"}</div>
           </div>
-          <div class="price-right">
-            ₹${fmtPriceCompact(row.ltp)} <span class="${todayCls}">(${todaySign}${todayChg.toFixed(2)}%)</span>
+
+          <div class="right-cluster">
+            <div class="price-block">
+              <div class="ltp">₹${fmtCompact(row.ltp)}</div>
+              <div class="chg ${chgCls}">${chgSign}${dayChg.toFixed(2)}%</div>
+            </div>
+            <div class="rs-box ${rsClass(row.rs_rating)}" title="Relative Strength Rating (1–99) across all NSE stocks">
+              <span class="rs-lbl">RS</span>
+              <span class="rs-val">${rsVal}</span>
+            </div>
           </div>
         </div>
 
-        <div class="card-links">
-          <a href="${scrUrl}" target="_blank" rel="noopener">Screener Financials</a>
-          <span class="dot-sep">·</span>
-          <a href="${tvUrl}" target="_blank" rel="noopener">TradingView</a>
-        </div>
-
-        <div class="ohlc-box"></div>
-        <div class="chart-shell"></div>
-
-        <div class="card-footer-top">
-          <div class="pill-group">
-            <span class="tag-pill tag-${row.tier}">${row.tier}</span>
-            <span class="tag-pill ${row.candle === "GREEN" ? "tag-green" : "tag-red"}">
-              ${row.candle === "GREEN" ? "● Green footprint" : "● Red footprint"} (${row.day_chg_pct > 0 ? "+" : ""}${row.day_chg_pct}%)
-            </span>
-            <span class="tag-pill tag-amber">Vol ${row.vol_mult}× 50D</span>
+        <div class="kpi-strip">
+          <div class="kpi">
+            <div class="kpi-k">Footprint</div>
+            <div class="kpi-v">${row.days_ago === 0 ? "Today" : row.days_ago + "d ago"}</div>
           </div>
-          <span class="tag-pill">
-            vs Event <strong class="${row.dist_pct >= 0 ? "pos" : "neg"}">${row.dist_pct > 0 ? "+" : ""}${row.dist_pct}%</strong>
-          </span>
+          <div class="kpi">
+            <div class="kpi-k">Vol Surge</div>
+            <div class="kpi-v">${row.vol_mult}× 50D</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-k">Turnover</div>
+            <div class="kpi-v">₹${row.turnover_cr} Cr</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-k">vs Event</div>
+            <div class="kpi-v ${distCls}">${row.dist_pct > 0 ? "+" : ""}${row.dist_pct}%</div>
+          </div>
         </div>
 
-        <div class="card-footer-bottom">
-          <span>Footprint date: <strong style="color:#374151">${fmtDateLong(row.event_date)}</strong> · ₹${row.turnover_cr} Cr</span>
-          <span class="status-pill ${statusClass}">● ${statusText}</span>
+        <div class="chart-zone">
+          <div class="tape-readout"></div>
+          <div class="chart-canvas-wrap"></div>
+        </div>
+
+        <div class="card-foot">
+          <div class="foot-meta">
+            <span class="dot ${row.candle === "GREEN" ? "dot-up" : "dot-down"}"></span>
+            <span>Event: ${fmtDateShort(row.event_date)} (${row.day_chg_pct > 0 ? "+" : ""}${row.day_chg_pct}%)</span>
+            <span>·</span>
+            <span>${row.history_yrs}y hist</span>
+          </div>
+          <div class="foot-actions">
+            <button class="action-btn save-btn ${isSaved ? "saved" : ""}">${isSaved ? "★ Saved" : "☆ Save"}</button>
+            <a class="action-btn" href="${tvUrl}" target="_blank" rel="noopener">TV ↗</a>
+            <a class="action-btn" href="${scrUrl}" target="_blank" rel="noopener">SCR ↗</a>
+          </div>
         </div>
       `;
 
-      const starBtn = card.querySelector(".star-btn");
-      starBtn.addEventListener("click", () => {
-        if (starredSet.has(row.symbol)) {
-          starredSet.delete(row.symbol);
-          starBtn.classList.remove("starred");
-          starBtn.textContent = "☆";
+      const saveBtn = card.querySelector(".save-btn");
+      saveBtn.addEventListener("click", () => {
+        if (savedSet.has(row.symbol)) {
+          savedSet.delete(row.symbol);
+          saveBtn.classList.remove("saved");
+          saveBtn.textContent = "☆ Save";
         } else {
-          starredSet.add(row.symbol);
-          starBtn.classList.add("starred");
-          starBtn.textContent = "★";
+          savedSet.add(row.symbol);
+          saveBtn.classList.add("saved");
+          saveBtn.textContent = "★ Saved";
         }
-        saveStars();
+        localStorage.setItem("ft_saved_syms", JSON.stringify([...savedSet]));
         updateCounts();
-        if (currentTier === "STARRED") render(true);
+        if (currentTier === "SAVED") render(true);
       });
 
-      const readoutEl = card.querySelector(".ohlc-box");
-      const shellEl = card.querySelector(".chart-shell");
-      attachChart(shellEl, readoutEl, row);
-
+      attachChart(card.querySelector(".chart-canvas-wrap"), card.querySelector(".tape-readout"), row);
       return card;
     }
 
-    function updateCounts() {
+    function getBaseFiltered() {
       const q = document.getElementById("search").value.trim().toUpperCase();
+      const minRS = Number(document.getElementById("rsFilter").value);
       const candle = document.getElementById("candleFilter").value;
       const maxDays = Number(document.getElementById("daysFilter").value);
       const minTurn = Number(document.getElementById("turnoverFilter").value);
 
-      const base = allRows.filter(r =>
-        (!q || r.symbol.includes(q)) &&
-        (candle === "ALL" || r.candle === candle) &&
-        r.days_ago <= maxDays &&
-        r.turnover_cr >= minTurn
-      );
-
-      document.getElementById("c-all").textContent = base.length;
-      document.getElementById("c-hve").textContent = base.filter(r => r.tier === "HVE").length;
-      document.getElementById("c-hv52").textContent = base.filter(r => r.tier === "HV52W").length;
-      document.getElementById("c-hvq").textContent = base.filter(r => r.tier === "HVQ").length;
-      document.getElementById("c-star").textContent = base.filter(r => starredSet.has(r.symbol)).length;
-    }
-
-    function render(resetPage = true) {
-      if (resetPage) visibleCount = PAGE_SIZE;
-
-      const q = document.getElementById("search").value.trim().toUpperCase();
-      const candle = document.getElementById("candleFilter").value;
-      const maxDays = Number(document.getElementById("daysFilter").value);
-      const minTurn = Number(document.getElementById("turnoverFilter").value);
-      const sortBy = document.getElementById("sortFilter").value;
-
-      updateCounts();
-
-      filteredRows = allRows.filter(r => {
-        if (currentTier === "STARRED" && !starredSet.has(r.symbol)) return false;
-        if (currentTier !== "ALL" && currentTier !== "STARRED" && r.tier !== currentTier) return false;
-        if (q && !r.symbol.includes(q)) return false;
+      return allRows.filter(r => {
+        const hay = `${r.symbol} ${r.name || ""}`.toUpperCase();
+        if (q && !hay.includes(q)) return false;
+        if (minRS > 0 && (r.rs_rating == null || r.rs_rating < minRS)) return false;
         if (candle !== "ALL" && r.candle !== candle) return false;
         if (r.days_ago > maxDays) return false;
         if (r.turnover_cr < minTurn) return false;
         return true;
       });
+    }
 
+    function updateCounts() {
+      const base = getBaseFiltered();
+      document.getElementById("c-all").textContent = base.length;
+      document.getElementById("c-hve").textContent = base.filter(r => r.tier === "HVE").length;
+      document.getElementById("c-hv52").textContent = base.filter(r => r.tier === "HV52W").length;
+      document.getElementById("c-hvq").textContent = base.filter(r => r.tier === "HVQ").length;
+      document.getElementById("c-saved").textContent = base.filter(r => savedSet.has(r.symbol)).length;
+    }
+
+    function render(resetPage = true) {
+      if (resetPage) visibleCount = PAGE_SIZE;
+      const base = getBaseFiltered();
+      updateCounts();
+
+      filteredRows = base.filter(r => {
+        if (currentTier === "SAVED") return savedSet.has(r.symbol);
+        if (currentTier !== "ALL") return r.tier === currentTier;
+        return true;
+      });
+
+      const sortBy = document.getElementById("sortFilter").value;
       filteredRows.sort((a, b) => {
-        if (sortBy === "recent") return a.days_ago - b.days_ago || TIER_RANK[a.tier] - TIER_RANK[b.tier] || b.turnover_cr - a.turnover_cr;
-        if (sortBy === "tier") return TIER_RANK[a.tier] - TIER_RANK[b.tier] || a.days_ago - b.days_ago || b.turnover_cr - a.turnover_cr;
+        const rsA = a.rs_rating ?? -1, rsB = b.rs_rating ?? -1;
+        if (sortBy === "rs") return rsB - rsA || a.days_ago - b.days_ago || b.turnover_cr - a.turnover_cr;
+        if (sortBy === "recent") return a.days_ago - b.days_ago || rsB - rsA || b.turnover_cr - a.turnover_cr;
+        if (sortBy === "tier") return TIER_RANK[a.tier] - TIER_RANK[b.tier] || rsB - rsA;
         if (sortBy === "vol_mult") return b.vol_mult - a.vol_mult;
         if (sortBy === "turnover") return b.turnover_cr - a.turnover_cr;
         if (sortBy === "dist") return b.dist_pct - a.dist_pct;
@@ -886,21 +1066,23 @@
       grid.innerHTML = "";
 
       if (!filteredRows.length) {
-        grid.innerHTML = `<div class="empty-state">No stocks match your current filters.</div>`;
-        document.getElementById("loadMoreWrap").style.display = "none";
+        grid.innerHTML = `<div class="empty">No stocks match your current filters.</div>`;
+        document.getElementById("moreWrap").style.display = "none";
         return;
       }
 
-      const slice = filteredRows.slice(0, visibleCount);
       const frag = document.createDocumentFragment();
-      for (const row of slice) frag.appendChild(buildCard(row));
+      for (const row of filteredRows.slice(0, visibleCount)) frag.appendChild(buildCard(row));
       grid.appendChild(frag);
+      updateMoreBtn();
+    }
 
-      const remaining = filteredRows.length - visibleCount;
-      const wrap = document.getElementById("loadMoreWrap");
-      if (remaining > 0) {
+    function updateMoreBtn() {
+      const rem = filteredRows.length - visibleCount;
+      const wrap = document.getElementById("moreWrap");
+      if (rem > 0) {
         wrap.style.display = "flex";
-        document.getElementById("loadMoreBtn").textContent = `Load more (${remaining} remaining)`;
+        document.getElementById("moreBtn").textContent = `Load more (${rem} remaining)`;
       } else {
         wrap.style.display = "none";
       }
@@ -908,58 +1090,57 @@
 
     function appendMore() {
       const grid = document.getElementById("grid");
-      const nextSlice = filteredRows.slice(visibleCount, visibleCount + PAGE_SIZE);
-      visibleCount += PAGE_SIZE;
-
       const frag = document.createDocumentFragment();
-      for (const row of nextSlice) frag.appendChild(buildCard(row));
-      grid.appendChild(frag);
-
-      const remaining = filteredRows.length - visibleCount;
-      const wrap = document.getElementById("loadMoreWrap");
-      if (remaining > 0) {
-        document.getElementById("loadMoreBtn").textContent = `Load more (${remaining} remaining)`;
-      } else {
-        wrap.style.display = "none";
+      for (const row of filteredRows.slice(visibleCount, visibleCount + PAGE_SIZE)) {
+        frag.appendChild(buildCard(row));
       }
+      visibleCount += PAGE_SIZE;
+      grid.appendChild(frag);
+      updateMoreBtn();
     }
 
-    // Re-draw visible charts on window resize
-    let resizeTimer;
-    window.addEventListener("resize", () => {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => {
-        document.querySelectorAll(".chart-shell").forEach(shell => {
-          if (shell.dataset.drawn && shell._drawFn) shell._drawFn(-1);
-        });
-      }, 150);
-    });
+    function redrawAllCharts() {
+      document.querySelectorAll(".chart-canvas-wrap").forEach(el => {
+        if (el.dataset.drawn && el._drawFn) el._drawFn(-1);
+      });
+    }
 
-    document.querySelectorAll("#tierPills .pill").forEach(btn => {
+    document.querySelectorAll("#tierTabs .seg-btn").forEach(btn => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll("#tierPills .pill").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll("#tierTabs .seg-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         currentTier = btn.dataset.tier;
         render(true);
       });
     });
 
-    ["search", "candleFilter", "daysFilter", "turnoverFilter", "sortFilter"].forEach(id => {
+    ["search", "rsFilter", "candleFilter", "daysFilter", "turnoverFilter", "sortFilter"].forEach(id => {
       document.getElementById(id).addEventListener("input", () => render(true));
       document.getElementById(id).addEventListener("change", () => render(true));
     });
 
-    document.getElementById("loadMoreBtn").addEventListener("click", appendMore);
+    document.getElementById("moreBtn").addEventListener("click", appendMore);
 
     document.getElementById("layoutBtn").addEventListener("click", () => {
-      singleCol = !singleCol;
-      document.getElementById("grid").classList.toggle("single-col", singleCol);
-      document.getElementById("layoutBtn").textContent = singleCol ? "1-Col" : "2-Col";
-      setTimeout(() => {
-        document.querySelectorAll(".chart-shell").forEach(shell => {
-          if (shell.dataset.drawn && shell._drawFn) shell._drawFn(-1);
-        });
-      }, 50);
+      oneCol = !oneCol;
+      document.getElementById("grid").classList.toggle("one-col", oneCol);
+      document.getElementById("layoutBtn").textContent = oneCol ? "1-Col" : "2-Col";
+      setTimeout(redrawAllCharts, 40);
+    });
+
+    document.getElementById("themeBtn").addEventListener("click", () => {
+      const curr = document.documentElement.getAttribute("data-theme");
+      const next = curr === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      localStorage.setItem("ft_theme", next);
+      document.getElementById("themeBtn").textContent = next === "dark" ? "Light Mode" : "Dark Mode";
+      requestAnimationFrame(redrawAllCharts);
+    });
+
+    let resizeTimer;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(redrawAllCharts, 140);
     });
 
     async function init() {
@@ -968,12 +1149,12 @@
         if (!res.ok) throw new Error("No data.json");
         const data = await res.json();
         allRows = data.results || [];
-        document.getElementById("meta").textContent =
-          `${data.updated_at} · ${data.match_count} matches / ${data.scanned_count} NSE`;
+        const rsUni = data.rs_universe_count ? ` · RS ranked across ${data.rs_universe_count}` : "";
+        document.getElementById("meta").textContent = `${data.updated_at} · ${data.match_count} matches${rsUni}`;
         render(true);
       } catch (e) {
         document.getElementById("grid").innerHTML =
-          `<div class="empty-state">No scan data yet. Run the GitHub Action workflow once to generate data.json.</div>`;
+          `<div class="empty">No scan data yet. Run the GitHub Action workflow once to generate data.json.</div>`;
       }
     }
 

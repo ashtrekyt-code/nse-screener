@@ -3,13 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NSE Market Tape · Volume Footprint & VCP</title>
+  <title>NSE Market Tape · 5-in-1 Technical Screener</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-      --font-mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+      --font-sans: "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
 
+    /* Midnight Terminal Dark Theme (Default) */
     [data-theme="dark"] {
       --bg: #090d13;
       --surface: #101620;
@@ -27,7 +30,9 @@
       --bo: #10b981;
       --ready: #06b6d4;
       --form: #f59e0b;
-      --ema: #38bdf8;
+      --ema10: #22d3ee;
+      --ema20: #f59e0b;
+      --ema-vf: #38bdf8;
       --sma50: #38bdf8;
       --sma150: #f59e0b;
       --sma200: #a78bfa;
@@ -39,8 +44,12 @@
       --spotlight-hve: rgba(168, 85, 247, 0.16);
       --spotlight-hv52: rgba(6, 182, 212, 0.16);
       --spotlight-hvq: rgba(245, 158, 11, 0.16);
-      --vcp-shade: rgba(6, 182, 212, 0.10);
+      --spotlight-ep: rgba(16, 185, 129, 0.16);
+      --vcp-shade: rgba(6, 182, 212, 0.09);
       --vcp-curve: #22d3ee;
+      --htf-pole: rgba(16, 185, 129, 0.12);
+      --htf-flag: rgba(6, 182, 212, 0.12);
+      --hr-band: rgba(245, 158, 11, 0.14);
       --rs-elite-bg: rgba(16, 185, 129, 0.16);
       --rs-elite-fg: #34d399;
       --rs-strong-bg: rgba(6, 182, 212, 0.16);
@@ -49,9 +58,10 @@
       --rs-mid-fg: #cbd5e1;
       --rs-weak-bg: rgba(244, 63, 94, 0.12);
       --rs-weak-fg: #fb7185;
-      --shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
     }
 
+    /* Crisp Stone Light Theme */
     [data-theme="light"] {
       --bg: #f1f3f5;
       --surface: #ffffff;
@@ -69,7 +79,9 @@
       --bo: #059669;
       --ready: #0284c7;
       --form: #d97706;
-      --ema: #0284c7;
+      --ema10: #0284c7;
+      --ema20: #d97706;
+      --ema-vf: #0284c7;
       --sma50: #0284c7;
       --sma150: #d97706;
       --sma200: #7c3aed;
@@ -81,8 +93,12 @@
       --spotlight-hve: rgba(124, 58, 237, 0.12);
       --spotlight-hv52: rgba(2, 132, 199, 0.12);
       --spotlight-hvq: rgba(217, 119, 6, 0.12);
+      --spotlight-ep: rgba(5, 150, 105, 0.12);
       --vcp-shade: rgba(2, 132, 199, 0.08);
       --vcp-curve: #0284c7;
+      --htf-pole: rgba(5, 150, 105, 0.10);
+      --htf-flag: rgba(2, 132, 199, 0.10);
+      --hr-band: rgba(217, 119, 6, 0.12);
       --rs-elite-bg: #dcfce7;
       --rs-elite-fg: #047857;
       --rs-strong-bg: #e0f2fe;
@@ -91,31 +107,35 @@
       --rs-mid-fg: #334155;
       --rs-weak-bg: #ffe4e6;
       --rs-weak-fg: #be123c;
-      --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.07);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    body, button, input, select { font-family: var(--font-sans); }
     body {
-      font-family: var(--font-sans);
       background: var(--bg);
       color: var(--text);
       line-height: 1.4;
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Sticky Navbar */
+    .num { font-variant-numeric: tabular-nums; }
+    .hidden { display: none !important; }
+
+    /* Sticky Glassmorphic Navbar */
     .navbar {
       position: sticky;
       top: 0;
       z-index: 30;
-      background: color-mix(in srgb, var(--bg) 90%, transparent);
-      backdrop-filter: blur(12px);
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
     }
     .nav-inner {
-      max-width: 1520px;
+      max-width: 1540px;
       margin: 0 auto;
-      padding: 12px 20px;
+      padding: 11px 20px;
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -125,7 +145,7 @@
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 10px;
     }
     .brand-left {
       display: flex;
@@ -135,40 +155,43 @@
     }
     .brand-group { display: flex; align-items: center; gap: 9px; }
     .logo-mark {
-      width: 26px;
-      height: 26px;
-      border-radius: 6px;
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
       background: linear-gradient(135deg, var(--hv52), var(--hve));
       display: grid;
       place-items: center;
       color: #fff;
-      font-family: var(--font-mono);
       font-weight: 800;
-      font-size: 0.74rem;
+      font-size: 0.72rem;
+      letter-spacing: -0.02em;
+      flex-shrink: 0;
     }
-    .brand-title { font-size: 0.98rem; font-weight: 700; letter-spacing: -0.02em; }
+    .brand-title { font-size: 0.96rem; font-weight: 800; letter-spacing: -0.02em; }
 
-    /* Top Scanner Mode Switcher */
+    /* 5-Tab Mode Switcher */
     .mode-switch {
       display: inline-flex;
       background: var(--surface);
       border: 1px solid var(--border-hi);
-      border-radius: 8px;
+      border-radius: 9px;
       padding: 3px;
       gap: 3px;
+      flex-wrap: wrap;
     }
     .mode-btn {
       background: transparent;
       color: var(--muted);
       border: none;
-      padding: 5px 12px;
+      padding: 5px 10px;
       border-radius: 6px;
-      font-size: 0.8rem;
+      font-size: 0.74rem;
       font-weight: 700;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
+      transition: color 0.14s ease, background 0.14s ease;
     }
     .mode-btn:hover { color: var(--text); }
     .mode-btn.active {
@@ -177,23 +200,25 @@
       box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hv52) 45%, transparent);
     }
     .mode-cnt {
-      font-family: var(--font-mono);
-      font-size: 0.7rem;
+      font-variant-numeric: tabular-nums;
+      font-size: 0.67rem;
+      font-weight: 700;
       padding: 1px 6px;
       border-radius: 999px;
       background: var(--bg);
       color: var(--text-2);
     }
 
-    .nav-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .nav-right { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
     .meta-badge {
-      font-family: var(--font-mono);
-      font-size: 0.7rem;
+      font-size: 0.69rem;
+      font-weight: 600;
       color: var(--muted);
       background: var(--surface);
       border: 1px solid var(--border);
-      padding: 4px 8px;
+      padding: 4px 9px;
       border-radius: 6px;
+      font-variant-numeric: tabular-nums;
     }
     .icon-btn {
       background: var(--surface);
@@ -201,16 +226,14 @@
       border: 1px solid var(--border);
       padding: 5px 10px;
       border-radius: 6px;
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       font-weight: 600;
       cursor: pointer;
     }
     .icon-btn:hover { border-color: var(--border-hi); color: var(--text); }
 
-    /* Filter Bars */
-    .filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    .hidden { display: none !important; }
-
+    /* Context-Sensitive Filter Bar */
+    .filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
     .segmented {
       display: inline-flex;
       background: var(--surface);
@@ -224,14 +247,14 @@
       background: transparent;
       color: var(--muted);
       border: none;
-      padding: 5px 10px;
+      padding: 5px 9px;
       border-radius: 6px;
-      font-size: 0.76rem;
+      font-size: 0.72rem;
       font-weight: 600;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
     }
     .seg-btn:hover { color: var(--text); }
     .seg-btn.active {
@@ -239,22 +262,23 @@
       color: var(--text);
       box-shadow: inset 0 0 0 1px var(--border-hi);
     }
-    .seg-cnt { font-family: var(--font-mono); font-size: 0.7rem; opacity: 0.72; }
+    .seg-cnt { font-size: 0.67rem; opacity: 0.75; font-variant-numeric: tabular-nums; }
 
     input, select {
       background: var(--surface);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 7px;
-      padding: 6px 10px;
-      font-size: 0.78rem;
+      padding: 6px 9px;
+      font-size: 0.73rem;
+      font-weight: 500;
       outline: none;
     }
     input:focus, select:focus { border-color: var(--hv52); }
-    input[type="search"] { width: 170px; }
+    input[type="search"] { width: 155px; }
 
     /* Main Grid */
-    .container { max-width: 1520px; margin: 0 auto; padding: 18px 20px 56px; }
+    .container { max-width: 1540px; margin: 0 auto; padding: 18px 20px 56px; }
     .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
     .grid.one-col { grid-template-columns: minmax(0, 1fr); max-width: 980px; margin: 0 auto; }
 
@@ -270,41 +294,47 @@
     }
     .card:hover { border-color: var(--border-hi); box-shadow: var(--shadow); }
     .card-accent { height: 3px; width: 100%; }
+
     .accent-HVE { background: linear-gradient(90deg, var(--hve), #c084fc); }
     .accent-HV52W { background: linear-gradient(90deg, var(--hv52), #38bdf8); }
     .accent-HVQ { background: linear-gradient(90deg, var(--hvq), #fbbf24); }
-    .accent-BREAKOUT { background: linear-gradient(90deg, var(--bo), #34d399); }
-    .accent-PIVOT_READY { background: linear-gradient(90deg, var(--ready), #38bdf8); }
-    .accent-FORMING { background: linear-gradient(90deg, var(--form), #fbbf24); }
+    .accent-BREAKOUT, .accent-FRESH_EP { background: linear-gradient(90deg, var(--bo), #34d399); }
+    .accent-PIVOT_READY, .accent-HOLDING_EP, .accent-AT_RESISTANCE { background: linear-gradient(90deg, var(--ready), #38bdf8); }
+    .accent-FORMING, .accent-EXTENDED_EP, .accent-APPROACHING { background: linear-gradient(90deg, var(--form), #fbbf24); }
 
     .card-head {
       padding: 13px 15px 10px;
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      gap: 12px;
+      gap: 10px;
     }
     .id-block { min-width: 0; }
-    .sym-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-    .ticker { font-size: 1.05rem; font-weight: 800; letter-spacing: -0.01em; color: var(--text); }
+    .sym-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .ticker { font-size: 1.02rem; font-weight: 800; letter-spacing: -0.02em; color: var(--text); }
 
     .chip {
-      font-family: var(--font-mono);
-      font-size: 0.67rem;
+      font-size: 0.62rem;
       font-weight: 700;
       padding: 2px 6px;
       border-radius: 4px;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.03em;
+      font-variant-numeric: tabular-nums;
+      text-transform: uppercase;
     }
     .chip-HVE { background: color-mix(in srgb, var(--hve) 18%, transparent); color: var(--hve); }
     .chip-HV52W { background: color-mix(in srgb, var(--hv52) 18%, transparent); color: var(--hv52); }
     .chip-HVQ { background: color-mix(in srgb, var(--hvq) 18%, transparent); color: var(--hvq); }
-    .chip-BREAKOUT { background: color-mix(in srgb, var(--bo) 18%, transparent); color: var(--bo); }
-    .chip-PIVOT_READY { background: color-mix(in srgb, var(--ready) 18%, transparent); color: var(--ready); }
-    .chip-FORMING { background: color-mix(in srgb, var(--form) 18%, transparent); color: var(--form); }
+    .chip-BREAKOUT, .chip-FRESH_EP { background: color-mix(in srgb, var(--bo) 18%, transparent); color: var(--bo); }
+    .chip-PIVOT_READY, .chip-HOLDING_EP, .chip-AT_RESISTANCE { background: color-mix(in srgb, var(--ready) 18%, transparent); color: var(--ready); }
+    .chip-FORMING, .chip-EXTENDED_EP, .chip-APPROACHING { background: color-mix(in srgb, var(--form) 18%, transparent); color: var(--form); }
+    .chip-neutral { background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); }
+    .chip-good { background: color-mix(in srgb, var(--up) 16%, transparent); color: var(--up); border: 1px solid color-mix(in srgb, var(--up) 35%, transparent); }
+    .chip-violet { background: color-mix(in srgb, var(--hve) 16%, transparent); color: var(--hve); border: 1px solid color-mix(in srgb, var(--hve) 35%, transparent); }
 
     .company-name {
-      font-size: 0.75rem;
+      font-size: 0.71rem;
+      font-weight: 500;
       color: var(--muted);
       margin-top: 2px;
       white-space: nowrap;
@@ -314,22 +344,23 @@
     }
 
     .right-cluster { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-    .price-block { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-    .ltp { font-size: 0.98rem; font-weight: 700; color: var(--text); }
-    .chg { font-size: 0.74rem; font-weight: 600; }
+    .price-block { text-align: right; font-variant-numeric: tabular-nums; }
+    .ltp { font-size: 0.95rem; font-weight: 700; color: var(--text); }
+    .chg { font-size: 0.71rem; font-weight: 600; }
     .up { color: var(--up); }
     .down { color: var(--down); }
 
+    /* RS Rating Dial Box */
     .rs-box {
-      min-width: 50px;
+      min-width: 48px;
       padding: 4px 8px;
       border-radius: 7px;
       text-align: center;
-      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
       border: 1px solid transparent;
     }
-    .rs-lbl { font-size: 0.58rem; font-weight: 700; letter-spacing: 0.08em; opacity: 0.85; display: block; line-height: 1; }
-    .rs-val { font-size: 1.02rem; font-weight: 800; line-height: 1.25; }
+    .rs-lbl { font-size: 0.55rem; font-weight: 700; letter-spacing: 0.08em; opacity: 0.85; display: block; line-height: 1; }
+    .rs-val { font-size: 0.96rem; font-weight: 800; line-height: 1.25; }
     .rs-elite { background: var(--rs-elite-bg); color: var(--rs-elite-fg); border-color: color-mix(in srgb, var(--rs-elite-fg) 30%, transparent); }
     .rs-strong { background: var(--rs-strong-bg); color: var(--rs-strong-fg); border-color: color-mix(in srgb, var(--rs-strong-fg) 30%, transparent); }
     .rs-mid { background: var(--rs-mid-bg); color: var(--rs-mid-fg); border-color: var(--border); }
@@ -343,15 +374,14 @@
       border-bottom: 1px solid var(--border);
       background: var(--surface-2);
     }
-    .kpi { padding: 7px 11px; border-right: 1px solid var(--border); font-variant-numeric: tabular-nums; min-width: 0; }
+    .kpi { padding: 7px 10px; border-right: 1px solid var(--border); font-variant-numeric: tabular-nums; min-width: 0; }
     .kpi:last-child { border-right: none; }
-    .kpi-k { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+    .kpi-k { font-size: 0.58rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
     .kpi-v {
-      font-family: var(--font-mono);
-      font-size: 0.77rem;
+      font-size: 0.72rem;
       font-weight: 700;
       color: var(--text);
-      margin-top: 1px;
+      margin-top: 2px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -365,14 +395,13 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 6px;
-      font-family: var(--font-mono);
-      font-size: 0.7rem;
+      font-size: 0.67rem;
       color: var(--muted);
       font-variant-numeric: tabular-nums;
     }
     .tape-left { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
     .tape-left strong { color: var(--text-2); font-weight: 600; }
-    .tape-legend { display: flex; gap: 8px; font-size: 0.65rem; }
+    .tape-legend { display: flex; gap: 8px; font-size: 0.62rem; font-weight: 600; }
 
     .chart-canvas-wrap { position: relative; width: 100%; height: 240px; cursor: crosshair; user-select: none; }
     .chart-canvas-wrap canvas { display: block; width: 100%; height: 100%; }
@@ -381,7 +410,7 @@
       display: grid;
       place-items: center;
       text-align: center;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       color: var(--muted);
       border: 1px dashed var(--border-hi);
       border-radius: 6px;
@@ -397,7 +426,7 @@
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
-      font-size: 0.73rem;
+      font-size: 0.69rem;
       color: var(--muted);
     }
     .foot-meta {
@@ -405,8 +434,9 @@
       align-items: center;
       gap: 7px;
       flex-wrap: wrap;
-      font-family: var(--font-mono);
-      font-size: 0.7rem;
+      font-size: 0.67rem;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
     }
     .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
     .dot-up { background: var(--up); }
@@ -419,7 +449,7 @@
       border: 1px solid var(--border);
       padding: 4px 9px;
       border-radius: 5px;
-      font-size: 0.71rem;
+      font-size: 0.68rem;
       font-weight: 600;
       text-decoration: none;
       cursor: pointer;
@@ -438,24 +468,41 @@
       border: 1px solid var(--border-hi);
       padding: 9px 22px;
       border-radius: 8px;
-      font-size: 0.82rem;
+      font-size: 0.78rem;
       font-weight: 600;
       cursor: pointer;
     }
     .more-btn:hover { background: var(--surface-2); }
 
+    /* Empty & Demo Fallback State */
     .empty {
       grid-column: 1 / -1;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 48px 20px;
+      border-radius: 12px;
+      padding: 52px 24px;
       text-align: center;
       color: var(--muted);
-      font-size: 0.88rem;
+      font-size: 0.85rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
     }
+    .demo-btn {
+      background: linear-gradient(135deg, var(--hv52), var(--hve));
+      color: #ffffff;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(6, 182, 212, 0.25);
+    }
+    .demo-btn:hover { opacity: 0.92; }
 
-    @media (max-width: 1020px) {
+    @media (max-width: 1060px) {
       .grid { grid-template-columns: minmax(0, 1fr); }
     }
     @media (max-width: 640px) {
@@ -480,17 +527,20 @@
           </div>
           <div class="mode-switch" id="modeSwitch">
             <button class="mode-btn active" data-mode="VF">Volume Footprint <span class="mode-cnt" id="m-vf">-</span></button>
-            <button class="mode-btn" data-mode="VCP">VCP Scanner <span class="mode-cnt" id="m-vcp">-</span></button>
+            <button class="mode-btn" data-mode="VCP">VCP <span class="mode-cnt" id="m-vcp">-</span></button>
+            <button class="mode-btn" data-mode="HTF">High Tight Flag <span class="mode-cnt" id="m-htf">-</span></button>
+            <button class="mode-btn" data-mode="EP">Episodic Pivot <span class="mode-cnt" id="m-ep">-</span></button>
+            <button class="mode-btn" data-mode="HR">Horizontal Res <span class="mode-cnt" id="m-hr">-</span></button>
           </div>
         </div>
         <div class="nav-right">
           <span class="meta-badge" id="meta">Loading scan...</span>
-          <button class="icon-btn" id="layoutBtn">2-Col</button>
-          <button class="icon-btn" id="themeBtn">Light Mode</button>
+          <button class="icon-btn" id="layoutBtn" title="Toggle 2-Col / 1-Col">2-Col</button>
+          <button class="icon-btn" id="themeBtn" title="Toggle Dark / Light Mode">Light Mode</button>
         </div>
       </div>
 
-      <!-- Volume Footprint Filters -->
+      <!-- 1. Volume Footprint Filter Bar -->
       <div class="filter-bar" id="vfBar">
         <div class="segmented" id="vfTierTabs">
           <button class="seg-btn active" data-tier="ALL">All <span class="seg-cnt" id="vf-all"></span></button>
@@ -499,7 +549,7 @@
           <button class="seg-btn" data-tier="HVQ">HVQ <span class="seg-cnt" id="vf-hvq"></span></button>
           <button class="seg-btn" data-tier="SAVED">★ Saved <span class="seg-cnt" id="vf-saved"></span></button>
         </div>
-        <input type="search" id="vfSearch" placeholder="Filter symbol / name..." />
+        <input type="search" id="vfSearch" placeholder="Search symbol / name..." />
         <select id="vfRsFilter">
           <option value="0">RS: Any</option>
           <option value="70">RS ≥ 70</option>
@@ -508,13 +558,13 @@
         </select>
         <select id="vfCandleFilter">
           <option value="ALL">All Candles</option>
-          <option value="GREEN">Green Day</option>
-          <option value="RED">Red Day</option>
+          <option value="GREEN">Green</option>
+          <option value="RED">Red</option>
         </select>
         <select id="vfDaysFilter">
-          <option value="21">Last 21D</option>
-          <option value="10">Last 10D</option>
-          <option value="5">Last 5D</option>
+          <option value="21">21D</option>
+          <option value="10">10D</option>
+          <option value="5">5D</option>
           <option value="0">Today</option>
         </select>
         <select id="vfTurnoverFilter">
@@ -524,46 +574,150 @@
           <option value="100">≥ ₹100 Cr</option>
         </select>
         <select id="vfSortFilter">
-          <option value="rs">Sort: RS Rating (High)</option>
+          <option value="rs">Sort: RS High</option>
           <option value="recent">Sort: Most Recent</option>
-          <option value="tier">Sort: Footprint Tier</option>
-          <option value="vol_mult">Sort: Vol Surge (High)</option>
-          <option value="turnover">Sort: Turnover (High)</option>
+          <option value="tier">Sort: Tier</option>
+          <option value="vol_mult">Sort: Vol Surge</option>
+          <option value="turnover">Sort: Turnover</option>
           <option value="dist">Sort: Follow-Through</option>
         </select>
       </div>
 
-      <!-- VCP Scanner Filters -->
+      <!-- 2. VCP Filter Bar -->
       <div class="filter-bar hidden" id="vcpBar">
         <div class="segmented" id="vcpStatusTabs">
           <button class="seg-btn active" data-status="ALL">All VCP <span class="seg-cnt" id="vcp-all"></span></button>
           <button class="seg-btn" data-status="BREAKOUT">Breakout <span class="seg-cnt" id="vcp-bo"></span></button>
           <button class="seg-btn" data-status="PIVOT_READY">Pivot Ready <span class="seg-cnt" id="vcp-pr"></span></button>
           <button class="seg-btn" data-status="FORMING">Forming <span class="seg-cnt" id="vcp-fm"></span></button>
+          <button class="seg-btn" data-status="TEXTBOOK">Textbook <span class="seg-cnt" id="vcp-tb"></span></button>
           <button class="seg-btn" data-status="SAVED">★ Saved <span class="seg-cnt" id="vcp-saved"></span></button>
         </div>
-        <input type="search" id="vcpSearch" placeholder="Filter symbol / name..." />
+        <input type="search" id="vcpSearch" placeholder="Search symbol / name..." />
         <select id="vcpRsFilter">
-          <option value="70">RS ≥ 70 (Stage 2)</option>
+          <option value="70">RS ≥ 70</option>
           <option value="80">RS ≥ 80</option>
           <option value="85">RS ≥ 85</option>
-          <option value="90">RS ≥ 90 (Leaders)</option>
+          <option value="90">RS ≥ 90</option>
         </select>
         <select id="vcpTFilter">
-          <option value="2">Contractions: 2T+</option>
-          <option value="3">Contractions: 3T+</option>
+          <option value="2">2T+</option>
+          <option value="3">3T+</option>
         </select>
         <select id="vcpTightFilter">
-          <option value="10.5">Final Tightness: ≤ 10%</option>
-          <option value="7">Final Tightness: ≤ 7%</option>
-          <option value="5">Final Tightness: ≤ 5%</option>
+          <option value="13">Tightness: ≤ 13%</option>
+          <option value="10">Tightness: ≤ 10%</option>
+          <option value="7">Tightness: ≤ 7%</option>
+          <option value="5">Tightness: ≤ 5%</option>
+        </select>
+        <select id="vcpDryFilter">
+          <option value="1">Vol Dry: Any</option>
+          <option value="0.8">Vol Dry: ≤ 0.8× 50D</option>
+          <option value="0.65">Vol Dry: ≤ 0.65× 50D</option>
         </select>
         <select id="vcpSortFilter">
           <option value="status">Sort: Stage & RS</option>
-          <option value="rs">Sort: RS Rating (High)</option>
-          <option value="pivot">Sort: Closest to Pivot</option>
+          <option value="rs">Sort: RS High</option>
+          <option value="pivot">Sort: Closest Pivot</option>
           <option value="tight">Sort: Tightest Final T</option>
-          <option value="dry">Sort: Driest Volume</option>
+          <option value="dry">Sort: Driest Vol</option>
+        </select>
+      </div>
+
+      <!-- 3. High Tight Flag Filter Bar -->
+      <div class="filter-bar hidden" id="htfBar">
+        <div class="segmented" id="htfStatusTabs">
+          <button class="seg-btn active" data-status="ALL">All HTF <span class="seg-cnt" id="htf-all"></span></button>
+          <button class="seg-btn" data-status="BREAKOUT">Breakout <span class="seg-cnt" id="htf-bo"></span></button>
+          <button class="seg-btn" data-status="PIVOT_READY">Pivot Ready <span class="seg-cnt" id="htf-pr"></span></button>
+          <button class="seg-btn" data-status="FORMING">Forming <span class="seg-cnt" id="htf-fm"></span></button>
+          <button class="seg-btn" data-status="TEXTBOOK">100%+ Textbook <span class="seg-cnt" id="htf-tb"></span></button>
+          <button class="seg-btn" data-status="SAVED">★ Saved <span class="seg-cnt" id="htf-saved"></span></button>
+        </div>
+        <input type="search" id="htfSearch" placeholder="Search symbol / name..." />
+        <select id="htfPoleFilter">
+          <option value="75">Pole ≥ 75%</option>
+          <option value="100">Pole ≥ 100%</option>
+          <option value="125">Pole ≥ 125%</option>
+        </select>
+        <select id="htfDepthFilter">
+          <option value="25">Flag Depth ≤ 25%</option>
+          <option value="20">Flag Depth ≤ 20%</option>
+          <option value="15">Flag Depth ≤ 15%</option>
+        </select>
+        <select id="htfSortFilter">
+          <option value="status">Sort: Stage & Pole</option>
+          <option value="pole">Sort: Biggest Pole</option>
+          <option value="depth">Sort: Shallowest Flag</option>
+          <option value="rs">Sort: RS High</option>
+          <option value="pivot">Sort: Closest Pivot</option>
+        </select>
+      </div>
+
+      <!-- 4. Episodic Pivot Filter Bar -->
+      <div class="filter-bar hidden" id="epBar">
+        <div class="segmented" id="epStatusTabs">
+          <button class="seg-btn active" data-status="ALL">All EP <span class="seg-cnt" id="ep-all"></span></button>
+          <button class="seg-btn" data-status="FRESH_EP">Fresh (≤3D) <span class="seg-cnt" id="ep-fresh"></span></button>
+          <button class="seg-btn" data-status="HOLDING_EP">Holding Base <span class="seg-cnt" id="ep-hold"></span></button>
+          <button class="seg-btn" data-status="EXTENDED_EP">Extended <span class="seg-cnt" id="ep-ext"></span></button>
+          <button class="seg-btn" data-status="NEGLECTED">Neglected Only <span class="seg-cnt" id="ep-neg"></span></button>
+          <button class="seg-btn" data-status="SAVED">★ Saved <span class="seg-cnt" id="ep-saved"></span></button>
+        </div>
+        <input type="search" id="epSearch" placeholder="Search symbol / name..." />
+        <select id="epGainFilter">
+          <option value="6.5">EP Gain ≥ 6.5%</option>
+          <option value="10">EP Gain ≥ 10%</option>
+          <option value="15">EP Gain ≥ 15%</option>
+        </select>
+        <select id="epVolFilter">
+          <option value="2.8">Vol ≥ 2.8×</option>
+          <option value="4">Vol ≥ 4×</option>
+          <option value="6">Vol ≥ 6×</option>
+        </select>
+        <select id="epDaysFilter">
+          <option value="21">Last 21D</option>
+          <option value="10">Last 10D</option>
+          <option value="5">Last 5D</option>
+          <option value="3">Last 3D</option>
+        </select>
+        <select id="epSortFilter">
+          <option value="fresh">Sort: Fresh & Vol</option>
+          <option value="vol">Sort: Biggest Vol Surge</option>
+          <option value="gain">Sort: Biggest EP Gain</option>
+          <option value="rs">Sort: RS High</option>
+          <option value="turnover">Sort: Turnover</option>
+        </select>
+      </div>
+
+      <!-- 5. Horizontal Resistance Filter Bar -->
+      <div class="filter-bar hidden" id="hrBar">
+        <div class="segmented" id="hrStatusTabs">
+          <button class="seg-btn active" data-status="ALL">All Walls <span class="seg-cnt" id="hr-all"></span></button>
+          <button class="seg-btn" data-status="BREAKOUT">Breakout <span class="seg-cnt" id="hr-bo"></span></button>
+          <button class="seg-btn" data-status="AT_RESISTANCE">At Resistance <span class="seg-cnt" id="hr-at"></span></button>
+          <button class="seg-btn" data-status="APPROACHING">Approaching <span class="seg-cnt" id="hr-ap"></span></button>
+          <button class="seg-btn" data-status="ASCENDING">Ascending Lows <span class="seg-cnt" id="hr-asc"></span></button>
+          <button class="seg-btn" data-status="SAVED">★ Saved <span class="seg-cnt" id="hr-saved"></span></button>
+        </div>
+        <input type="search" id="hrSearch" placeholder="Search symbol / name..." />
+        <select id="hrTouchFilter">
+          <option value="2">Touches: 2+</option>
+          <option value="3">Touches: 3+</option>
+          <option value="4">Touches: 4+</option>
+        </select>
+        <select id="hrRsFilter">
+          <option value="60">RS ≥ 60</option>
+          <option value="75">RS ≥ 75</option>
+          <option value="85">RS ≥ 85</option>
+          <option value="90">RS ≥ 90</option>
+        </select>
+        <select id="hrSortFilter">
+          <option value="status">Sort: Stage & Touches</option>
+          <option value="touches">Sort: Most Touches</option>
+          <option value="closest">Sort: Closest to Wall</option>
+          <option value="rs">Sort: RS High</option>
+          <option value="span">Sort: Longest Wall</option>
         </select>
       </div>
     </div>
@@ -578,24 +732,36 @@
 
   <script>
     const PAGE_SIZE = 24;
-    let vfRows = [];
-    let vcpRows = [];
+    let barsMap = {};
+    let vfRows = [], vcpRows = [], htfRows = [], epRows = [], hrRows = [];
     let filteredRows = [];
     let visibleCount = PAGE_SIZE;
 
-    let activeMode = "VF"; // "VF" | "VCP"
+    let activeMode = "VF";
     let vfTier = "ALL";
     let vcpStatus = "ALL";
+    let htfStatus = "ALL";
+    let epStatus = "ALL";
+    let hrStatus = "ALL";
     let oneCol = false;
+    let dataLoaded = false;
+
     let savedSet = new Set(JSON.parse(localStorage.getItem("ft_saved_syms") || "[]"));
 
+    // Restore theme
     const savedTheme = localStorage.getItem("ft_theme") || "dark";
     document.documentElement.setAttribute("data-theme", savedTheme);
     document.getElementById("themeBtn").textContent = savedTheme === "dark" ? "Light Mode" : "Dark Mode";
 
     const TIER_RANK = { HVE: 0, HV52W: 1, HVQ: 2 };
-    const STATUS_RANK = { BREAKOUT: 0, PIVOT_READY: 1, FORMING: 2 };
-    const STATUS_LABEL = { BREAKOUT: "BREAKOUT", PIVOT_READY: "PIVOT READY", FORMING: "FORMING" };
+    const VCP_STATUS_RANK = { BREAKOUT: 0, PIVOT_READY: 1, FORMING: 2 };
+    const EP_STATUS_RANK = { FRESH_EP: 0, HOLDING_EP: 1, EXTENDED_EP: 2 };
+    const HR_STATUS_RANK = { BREAKOUT: 0, AT_RESISTANCE: 1, APPROACHING: 2 };
+    const STATUS_LABEL = {
+      BREAKOUT: "BREAKOUT", PIVOT_READY: "PIVOT READY", FORMING: "FORMING",
+      FRESH_EP: "FRESH EP", HOLDING_EP: "HOLDING BASE", EXTENDED_EP: "EXTENDED",
+      AT_RESISTANCE: "AT RESISTANCE", APPROACHING: "APPROACHING"
+    };
     const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
     const observer = new IntersectionObserver((entries) => {
@@ -608,7 +774,7 @@
           }
         }
       });
-    }, { rootMargin: "260px 0px" });
+    }, { rootMargin: "280px 0px" });
 
     function cssVar(name) {
       return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -627,6 +793,7 @@
       return String(Math.round(v));
     }
     function fmtDateShort(iso) {
+      if (!iso) return "";
       const [y, m, d] = iso.split("-");
       return `${Number(d)} ${MONTHS[Number(m) - 1]} ${y.slice(2)}`;
     }
@@ -637,32 +804,60 @@
       if (rs >= 50) return "rs-mid";
       return "rs-weak";
     }
-
-    function computeVolAvgAndEma(bars) {
-      const n = bars.length;
-      const avgVol = new Array(n).fill(0);
-      const ema20 = new Array(n).fill(null);
-      let sumV = 0;
-      for (let i = 0; i < n; i++) {
-        sumV += bars[i][5];
-        if (i >= 50) sumV -= bars[i - 50][5];
-        avgVol[i] = sumV / Math.min(i + 1, 50);
-      }
-      if (n >= 20) {
-        const k = 2 / 21;
-        let ema = 0;
-        for (let i = 0; i < 20; i++) ema += bars[i][4];
-        ema /= 20;
-        ema20[19] = ema;
-        for (let i = 20; i < n; i++) {
-          ema = bars[i][4] * k + ema * (1 - k);
-          ema20[i] = ema;
-        }
-      }
-      return { avgVol, ema20 };
+    function getBars(row) {
+      return row.bars || (barsMap && barsMap[row.symbol]) || [];
     }
 
-    function updateTape(el, bars, avgVol, idx, isVcp) {
+    function calcEMA(bars, period) {
+      const n = bars.length;
+      const out = new Array(n).fill(null);
+      if (n < period) return out;
+      const k = 2 / (period + 1);
+      let ema = 0;
+      for (let i = 0; i < period; i++) ema += bars[i][4];
+      ema /= period;
+      out[period - 1] = ema;
+      for (let i = period; i < n; i++) {
+        ema = bars[i][4] * k + ema * (1 - k);
+        out[i] = ema;
+      }
+      return out;
+    }
+
+    function calcSMA(bars, period) {
+      const n = bars.length;
+      const out = new Array(n).fill(null);
+      let sum = 0;
+      for (let i = 0; i < n; i++) {
+        sum += bars[i][4];
+        if (i >= period) sum -= bars[i - period][4];
+        if (i >= period - 1) out[i] = sum / period;
+      }
+      return out;
+    }
+
+    function calcVolAvg(bars, period = 50) {
+      const n = bars.length;
+      const out = new Array(n).fill(0);
+      let sum = 0;
+      for (let i = 0; i < n; i++) {
+        sum += bars[i][5];
+        if (i >= period) sum -= bars[i - period][5];
+        out[i] = sum / Math.min(i + 1, period);
+      }
+      return out;
+    }
+
+    function getLegendHtml(mode) {
+      if (mode === "VF") return `<span style="color:var(--ema-vf)">— 20 EMA</span><span style="color:var(--vol-avg)">— 50D Vol</span>`;
+      if (mode === "VCP") return `<span style="color:var(--sma50)">— 50</span><span style="color:var(--sma150)">— 150</span><span style="color:var(--sma200)">— 200</span>`;
+      if (mode === "HTF") return `<span style="color:var(--ema10)">— 10 EMA</span><span style="color:var(--ema20)">— 20 EMA</span>`;
+      if (mode === "EP") return `<span style="color:var(--ema10)">— 10 EMA</span><span style="color:var(--ema20)">— 20 EMA</span>`;
+      if (mode === "HR") return `<span style="color:var(--sma50)">— 50 SMA</span><span style="color:var(--hvq)">— Ceiling</span>`;
+      return "";
+    }
+
+    function updateTape(el, bars, avgVol, idx, mode) {
       const i = idx >= 0 && idx < bars.length ? idx : bars.length - 1;
       const b = bars[i];
       const prevC = i > 0 ? bars[i - 1][4] : b[1];
@@ -670,9 +865,6 @@
       const rel = avgVol[i] > 0 ? b[5] / avgVol[i] : 0;
       const cls = chg >= 0 ? "up" : "down";
       const sgn = chg > 0 ? "+" : "";
-      const legendHtml = isVcp
-        ? `<span style="color:var(--sma50)">— 50</span><span style="color:var(--sma150)">— 150</span><span style="color:var(--sma200)">— 200</span>`
-        : `<span style="color:var(--ema)">— 20 EMA</span><span style="color:var(--vol-avg)">— 50D Vol</span>`;
 
       el.innerHTML = `
         <div class="tape-left">
@@ -683,51 +875,52 @@
           <span>C <strong class="${cls}">${fmtNum(b[4])} (${sgn}${chg.toFixed(2)}%)</strong></span>
           <span>V <strong>${fmtVol(b[5])}</strong> (${rel.toFixed(1)}×)</span>
         </div>
-        <div class="tape-legend">${legendHtml}</div>
+        <div class="tape-legend">${getLegendHtml(mode)}</div>
       `;
     }
 
     function attachChart(wrap, tapeEl, row, mode) {
-      const bars = row.bars;
+      const bars = getBars(row);
       if (!bars || bars.length < 5) {
         wrap.innerHTML = `<div class="chart-fallback">Chart candles missing in data.json.<br/>Run the GitHub Action workflow once.</div>`;
         return;
       }
 
-      const isVcp = mode === "VCP";
       const canvas = document.createElement("canvas");
       wrap.appendChild(canvas);
-      const { avgVol, ema20 } = computeVolAvgAndEma(bars);
-      updateTape(tapeEl, bars, avgVol, bars.length - 1, isVcp);
+
+      const avgVol = calcVolAvg(bars, 50);
+      const ema10 = (mode === "HTF" || mode === "EP") ? calcEMA(bars, 10) : null;
+      const ema20 = (mode === "VF" || mode === "HTF" || mode === "EP") ? calcEMA(bars, 20) : null;
+      const hrSma50 = mode === "HR" ? (row.sma50 || calcSMA(bars, 50)) : null;
+
+      updateTape(tapeEl, bars, avgVol, bars.length - 1, mode);
 
       const dateToIdx = new Map();
       bars.forEach((b, idx) => dateToIdx.set(b[0], idx));
 
-      const eventIdx = !isVcp ? (dateToIdx.get(row.event_date) ?? -1) : -1;
-      const refPrice = isVcp ? row.pivot : (eventIdx >= 0 ? bars[eventIdx][2] : row.event_close);
+      const eventIdx = mode === "VF" ? (dateToIdx.get(row.event_date) ?? -1) : (mode === "EP" ? (dateToIdx.get(row.ep_date) ?? -1) : -1);
 
-      // Compute vertical scale
       let minP = Infinity, maxP = -Infinity, maxV = 0;
       for (let i = 0; i < bars.length; i++) {
         if (bars[i][3] < minP) minP = bars[i][3];
         if (bars[i][2] > maxP) maxP = bars[i][2];
         if (bars[i][5] > maxV) maxV = bars[i][5];
-        if (!isVcp && ema20[i] != null) {
-          minP = Math.min(minP, ema20[i]);
-          maxP = Math.max(maxP, ema20[i]);
-        }
-        if (isVcp && row.sma50 && row.sma50[i] != null) {
-          minP = Math.min(minP, row.sma50[i]);
-          maxP = Math.max(maxP, row.sma50[i]);
-        }
-        if (isVcp && row.sma150 && row.sma150[i] != null) {
-          minP = Math.min(minP, row.sma150[i]);
-        }
       }
-      if (refPrice > maxP) maxP = refPrice;
+      if (mode === "VCP" || mode === "HTF") {
+        if (row.pivot > maxP) maxP = row.pivot;
+      }
+      if (mode === "EP") {
+        if (row.ep_high > maxP) maxP = row.ep_high;
+        if (row.ep_low < minP) minP = row.ep_low;
+      }
+      if (mode === "HR" && row.resistance) {
+        if (row.resistance * 1.015 > maxP) maxP = row.resistance * 1.015;
+      }
+
       const pSpan = maxP - minP || maxP * 0.05 || 1;
       const yMin = minP - pSpan * 0.07;
-      const yMax = maxP + pSpan * 0.09;
+      const yMax = maxP + pSpan * 0.10;
 
       function drawLineSeries(ctx, arr, color, width, alpha, xOf, yOf) {
         if (!arr) return;
@@ -739,13 +932,26 @@
         let started = false;
         for (let i = 0; i < arr.length; i++) {
           const val = arr[i];
-          if (val == null || val < yMin * 0.85) continue;
+          if (val == null || val < yMin * 0.8) continue;
           const x = xOf(i), y = yOf(val);
           if (!started) { ctx.moveTo(x, y); started = true; }
           else ctx.lineTo(x, y);
         }
         ctx.stroke();
         ctx.restore();
+      }
+
+      function drawRightPill(ctx, W, padRight, priceTop, priceBottom, yPos, priceVal, bgColor) {
+        const tagY = Math.max(priceTop + 8, Math.min(priceBottom - 8, yPos));
+        ctx.fillStyle = bgColor;
+        ctx.beginPath();
+        ctx.roundRect(W - padRight + 2, tagY - 7.5, padRight - 4, 15, 3);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = '700 8.8px "Montserrat", sans-serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(fmtCompact(priceVal), W - padRight / 2, tagY + 0.5);
       }
 
       function draw(hoverIdx = -1) {
@@ -770,9 +976,11 @@
         const cCross = cssVar("--crosshair");
         const cVavg = cssVar("--vol-avg");
 
-        const accentColor = isVcp
-          ? (row.status === "BREAKOUT" ? cssVar("--bo") : (row.status === "PIVOT_READY" ? cssVar("--ready") : cssVar("--form")))
-          : (row.tier === "HVE" ? cssVar("--hve") : (row.tier === "HV52W" ? cssVar("--hv52") : cssVar("--hvq")));
+        let accentColor = cssVar("--hv52");
+        if (mode === "VF") accentColor = row.tier === "HVE" ? cssVar("--hve") : (row.tier === "HV52W" ? cssVar("--hv52") : cssVar("--hvq"));
+        else if (mode === "VCP" || mode === "HTF") accentColor = row.status === "BREAKOUT" ? cssVar("--bo") : (row.status === "PIVOT_READY" ? cssVar("--ready") : cssVar("--form"));
+        else if (mode === "EP") accentColor = row.status === "FRESH_EP" ? cssVar("--bo") : (row.status === "HOLDING_EP" ? cssVar("--ready") : cssVar("--form"));
+        else if (mode === "HR") accentColor = row.status === "BREAKOUT" ? cssVar("--bo") : cssVar("--hvq");
 
         const padTop = 8, padLeft = 4, padRight = 56, padBottom = 20;
         const volH = 50, gapH = 10;
@@ -788,26 +996,74 @@
         const yOf = (p) => priceTop + ((yMax - p) / (yMax - yMin)) * priceH;
         const yVol = (v) => volBottom - (maxV > 0 ? (v / maxV) * volH : 0);
 
-        // Background highlights
-        if (!isVcp && eventIdx >= 0) {
+        // --- MODE-SPECIFIC BACKGROUND SHADING ---
+        if (mode === "VF" && eventIdx >= 0) {
           const spot = row.tier === "HVE" ? cssVar("--spotlight-hve") : (row.tier === "HV52W" ? cssVar("--spotlight-hv52") : cssVar("--spotlight-hvq"));
           const bandW = Math.max(7, step * 2.2);
           ctx.fillStyle = spot;
           ctx.fillRect(xOf(eventIdx) - bandW / 2, priceTop, bandW, volBottom - priceTop);
         }
 
-        // VCP Shaded Base & Contraction Zones
-        if (isVcp && row.contractions && row.contractions.length) {
-          const baseStartIdx = dateToIdx.get(row.base_start);
-          if (baseStartIdx != null) {
-            ctx.fillStyle = cssVar("--vcp-shade");
-            const bx = xOf(baseStartIdx) - step / 2;
-            ctx.fillRect(bx, priceTop, (W - padRight) - bx, priceBottom - priceTop);
+        if (mode === "EP" && eventIdx >= 0) {
+          const bandW = Math.max(7, step * 2.4);
+          ctx.fillStyle = cssVar("--spotlight-ep");
+          ctx.fillRect(xOf(eventIdx) - bandW / 2, priceTop, bandW, volBottom - priceTop);
+        }
+
+        if (mode === "VCP" && row.base_start && dateToIdx.has(row.base_start)) {
+          const bx = xOf(dateToIdx.get(row.base_start)) - step / 2;
+          ctx.fillStyle = cssVar("--vcp-shade");
+          ctx.fillRect(bx, priceTop, (W - padRight) - bx, priceBottom - priceTop);
+        }
+
+        if (mode === "HTF") {
+          const pStart = dateToIdx.get(row.pole_start);
+          const fStart = dateToIdx.get(row.flag_start);
+          if (pStart != null && fStart != null && fStart > pStart) {
+            const x1 = xOf(pStart), x2 = xOf(fStart);
+            ctx.fillStyle = cssVar("--htf-pole");
+            ctx.fillRect(x1, priceTop, x2 - x1, priceBottom - priceTop);
+
+            // Subtle emerald diagonal along flagpole
+            ctx.save();
+            ctx.strokeStyle = cUp;
+            ctx.globalAlpha = 0.65;
+            ctx.lineWidth = 1.4;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(x1, yOf(row.pole_low));
+            ctx.lineTo(x2, yOf(row.pivot));
+            ctx.stroke();
+            ctx.restore();
+
+            // Pole gain label
+            ctx.fillStyle = cUp;
+            ctx.font = '700 9.5px "Montserrat", sans-serif';
+            ctx.textAlign = "center";
+            ctx.textBaseline = "bottom";
+            ctx.fillText(`+${row.pole_gain_pct}%`, (x1 + x2) / 2, Math.max(priceTop + 14, yOf((row.pole_low + row.pivot) / 2) - 4));
+          }
+          if (fStart != null) {
+            const fx = xOf(fStart) - step / 2;
+            const fy1 = yOf(row.pivot);
+            const fy2 = yOf(row.flag_low);
+            ctx.fillStyle = cssVar("--htf-flag");
+            ctx.fillRect(fx, fy1, (W - padRight) - fx, Math.max(4, fy2 - fy1));
           }
         }
 
-        // Grid & right Y-axis labels
-        ctx.font = '10px ui-monospace, Menlo, Consolas, monospace';
+        if (mode === "HR" && row.resistance) {
+          const startDate = (row.touch_dates && row.touch_dates.length) ? row.touch_dates[0] : bars[0][0];
+          const sIdx = dateToIdx.get(startDate) ?? 0;
+          const sx = xOf(sIdx) - step / 2;
+          const yTopBand = yOf(row.resistance * 1.012);
+          const yBotBand = yOf(row.resistance * 0.988);
+          ctx.fillStyle = cssVar("--hr-band");
+          ctx.fillRect(sx, yTopBand, (W - padRight) - sx, Math.max(4, yBotBand - yTopBand));
+        }
+
+        // --- GRID & AXES ---
+        ctx.font = '500 9.2px "Montserrat", sans-serif';
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
         for (let t = 0; t <= 4; t++) {
@@ -823,7 +1079,6 @@
           ctx.fillText(fmtCompact(val), W - padRight + 6, y);
         }
 
-        // Separators & date axis
         ctx.strokeStyle = cAxis;
         ctx.lineWidth = 1;
         ctx.beginPath();
@@ -842,41 +1097,21 @@
           if (bars[idx]) ctx.fillText(fmtDateShort(bars[idx][0]), xOf(idx), volBottom + 5);
         }
 
-        // Reference Line (Pivot for VCP, Event High for VF) + right-axis tag
-        const rY = Math.round(yOf(refPrice)) + 0.5;
-        ctx.save();
-        ctx.strokeStyle = accentColor;
-        ctx.globalAlpha = 0.78;
-        ctx.lineWidth = 1.1;
-        ctx.setLineDash([4, 3]);
-        ctx.beginPath();
-        const lineStart = isVcp && dateToIdx.has(row.base_start) ? xOf(dateToIdx.get(row.base_start)) : padLeft;
-        ctx.moveTo(lineStart, rY);
-        ctx.lineTo(W - padRight, rY);
-        ctx.stroke();
-        ctx.restore();
-
-        const tagY = Math.max(priceTop + 7, Math.min(priceBottom - 7, rY));
-        ctx.fillStyle = accentColor;
-        ctx.beginPath();
-        ctx.roundRect(W - padRight + 2, tagY - 7.5, padRight - 4, 15, 3);
-        ctx.fill();
-        ctx.fillStyle = "#ffffff";
-        ctx.font = '700 9.5px ui-monospace, Menlo, Consolas, monospace';
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(fmtCompact(refPrice), W - padRight / 2, tagY + 0.5);
-
-        // Moving Averages
-        if (isVcp) {
+        // --- MOVING AVERAGES ---
+        if (mode === "VF") {
+          drawLineSeries(ctx, ema20, cssVar("--ema-vf"), 1.25, 0.85, xOf, yOf);
+        } else if (mode === "VCP") {
           drawLineSeries(ctx, row.sma200, cssVar("--sma200"), 1.2, 0.72, xOf, yOf);
           drawLineSeries(ctx, row.sma150, cssVar("--sma150"), 1.15, 0.68, xOf, yOf);
           drawLineSeries(ctx, row.sma50, cssVar("--sma50"), 1.35, 0.88, xOf, yOf);
-        } else {
-          drawLineSeries(ctx, ema20, cssVar("--ema"), 1.25, 0.82, xOf, yOf);
+        } else if (mode === "HTF" || mode === "EP") {
+          drawLineSeries(ctx, ema20, cssVar("--ema20"), 1.2, 0.80, xOf, yOf);
+          drawLineSeries(ctx, ema10, cssVar("--ema10"), 1.3, 0.90, xOf, yOf);
+        } else if (mode === "HR") {
+          drawLineSeries(ctx, hrSma50, cssVar("--sma50"), 1.3, 0.85, xOf, yOf);
         }
 
-        // Candlesticks
+        // --- CANDLESTICKS ---
         for (let i = 0; i < bars.length; i++) {
           const [, o, h, l, c] = bars[i];
           const color = c >= o ? cUp : cDown;
@@ -892,61 +1127,175 @@
           ctx.fillRect(xOf(i) - candleW / 2, Math.min(yo, yc), candleW, Math.max(1.2, Math.abs(yc - yo)));
         }
 
-        // VCP Contraction Curves & Depth Tags (T1, T2, T3...)
-        if (isVcp && row.contractions && row.contractions.length) {
-          const curveColor = cssVar("--vcp-curve");
+        // --- MODE-SPECIFIC PRICE OVERLAYS & RIGHT-AXIS PILLS ---
+        if (mode === "VF") {
+          const refP = eventIdx >= 0 ? bars[eventIdx][2] : row.event_close;
+          const rY = Math.round(yOf(refP)) + 0.5;
           ctx.save();
-          ctx.strokeStyle = curveColor;
-          ctx.lineWidth = 1.6;
-          ctx.setLineDash([2, 2]);
-          ctx.font = '700 9.5px ui-monospace, Menlo, Consolas, monospace';
-          ctx.textAlign = "center";
-
-          row.contractions.forEach((con, idxC) => {
-            const pIdx = dateToIdx.get(con.p_date);
-            const tIdx = dateToIdx.get(con.t_date);
-            if (pIdx == null || tIdx == null) return;
-            const px = xOf(pIdx), py = yOf(con.p_price);
-            const tx = xOf(tIdx), ty = yOf(con.t_price);
-            const nextCon = row.contractions[idxC + 1];
-            const endX = nextCon && dateToIdx.has(nextCon.p_date)
-              ? xOf(dateToIdx.get(nextCon.p_date))
-              : Math.min(W - padRight - 2, tx + Math.max(10, (tx - px) * 0.7));
-            const endY = nextCon && dateToIdx.has(nextCon.p_date) ? yOf(nextCon.p_price) : yOf(bars[bars.length - 1][4]);
-
-            // Draw smooth bowl curve under each contraction
-            ctx.beginPath();
-            ctx.moveTo(px, py);
-            ctx.quadraticCurveTo(tx, Math.min(priceBottom - 4, ty + 14), endX, endY);
-            ctx.stroke();
-
-            // Trough dot & depth label
-            ctx.fillStyle = curveColor;
-            ctx.beginPath();
-            ctx.arc(tx, ty, 2.5, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.textBaseline = "top";
-            ctx.fillText(`-${con.depth}%`, tx, Math.min(priceBottom - 11, ty + 4));
-          });
+          ctx.strokeStyle = accentColor;
+          ctx.globalAlpha = 0.8;
+          ctx.lineWidth = 1.1;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.moveTo(padLeft, rY);
+          ctx.lineTo(W - padRight, rY);
+          ctx.stroke();
           ctx.restore();
+          drawRightPill(ctx, W, padRight, priceTop, priceBottom, rY, refP, accentColor);
         }
 
-        // Volume Histogram
+        if (mode === "VCP") {
+          const rY = Math.round(yOf(row.pivot)) + 0.5;
+          const lineStart = row.base_start && dateToIdx.has(row.base_start) ? xOf(dateToIdx.get(row.base_start)) : padLeft;
+          ctx.save();
+          ctx.strokeStyle = accentColor;
+          ctx.globalAlpha = 0.82;
+          ctx.lineWidth = 1.15;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.moveTo(lineStart, rY);
+          ctx.lineTo(W - padRight, rY);
+          ctx.stroke();
+          ctx.restore();
+          drawRightPill(ctx, W, padRight, priceTop, priceBottom, rY, row.pivot, accentColor);
+
+          // Contraction bowls
+          if (row.contractions && row.contractions.length) {
+            const curveColor = cssVar("--vcp-curve");
+            ctx.save();
+            ctx.strokeStyle = curveColor;
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([2, 2]);
+            ctx.font = '700 8.8px "Montserrat", sans-serif';
+            ctx.textAlign = "center";
+            row.contractions.forEach((con, idxC) => {
+              const pIdx = dateToIdx.get(con.p_date);
+              const tIdx = dateToIdx.get(con.t_date);
+              if (pIdx == null || tIdx == null) return;
+              const px = xOf(pIdx), py = yOf(con.p_price);
+              const tx = xOf(tIdx), ty = yOf(con.t_price);
+              const nextCon = row.contractions[idxC + 1];
+              const endX = nextCon && dateToIdx.has(nextCon.p_date)
+                ? xOf(dateToIdx.get(nextCon.p_date))
+                : Math.min(W - padRight - 2, tx + Math.max(10, (tx - px) * 0.7));
+              const endY = nextCon && dateToIdx.has(nextCon.p_date) ? yOf(nextCon.p_price) : yOf(bars[bars.length - 1][4]);
+
+              ctx.beginPath();
+              ctx.moveTo(px, py);
+              ctx.quadraticCurveTo(tx, Math.min(priceBottom - 4, ty + 14), endX, endY);
+              ctx.stroke();
+              ctx.fillStyle = curveColor;
+              ctx.beginPath();
+              ctx.arc(tx, ty, 2.5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.textBaseline = "top";
+              ctx.fillText(`-${con.depth}%`, tx, Math.min(priceBottom - 11, ty + 4));
+            });
+            ctx.restore();
+          }
+        }
+
+        if (mode === "HTF") {
+          const rY = Math.round(yOf(row.pivot)) + 0.5;
+          const fStart = dateToIdx.get(row.flag_start);
+          const lineStart = fStart != null ? xOf(fStart) : padLeft;
+          ctx.save();
+          ctx.strokeStyle = accentColor;
+          ctx.globalAlpha = 0.85;
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.moveTo(lineStart, rY);
+          ctx.lineTo(W - padRight, rY);
+          ctx.stroke();
+          ctx.restore();
+          drawRightPill(ctx, W, padRight, priceTop, priceBottom, rY, row.pivot, accentColor);
+        }
+
+        if (mode === "EP") {
+          const startX = eventIdx >= 0 ? xOf(eventIdx) : padLeft;
+          const hiY = Math.round(yOf(row.ep_high)) + 0.5;
+          const loY = Math.round(yOf(row.ep_low)) + 0.5;
+
+          ctx.save();
+          ctx.lineWidth = 1.15;
+          ctx.setLineDash([4, 3]);
+          // EP High line (emerald)
+          ctx.strokeStyle = cUp;
+          ctx.globalAlpha = 0.85;
+          ctx.beginPath();
+          ctx.moveTo(startX, hiY);
+          ctx.lineTo(W - padRight, hiY);
+          ctx.stroke();
+          // EP Low support floor line (rose)
+          ctx.strokeStyle = cDown;
+          ctx.beginPath();
+          ctx.moveTo(startX, loY);
+          ctx.lineTo(W - padRight, loY);
+          ctx.stroke();
+          ctx.restore();
+
+          drawRightPill(ctx, W, padRight, priceTop, priceBottom, hiY, row.ep_high, cUp);
+          if (Math.abs(loY - hiY) > 16) {
+            drawRightPill(ctx, W, padRight, priceTop, priceBottom, loY, row.ep_low, cDown);
+          }
+        }
+
+        if (mode === "HR" && row.resistance) {
+          const startDate = (row.touch_dates && row.touch_dates.length) ? row.touch_dates[0] : bars[0][0];
+          const sIdx = dateToIdx.get(startDate) ?? 0;
+          const sx = xOf(sIdx);
+          const rY = Math.round(yOf(row.resistance)) + 0.5;
+
+          ctx.save();
+          ctx.strokeStyle = accentColor;
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([5, 3]);
+          ctx.beginPath();
+          ctx.moveTo(sx, rY);
+          ctx.lineTo(W - padRight, rY);
+          ctx.stroke();
+          ctx.restore();
+
+          drawRightPill(ctx, W, padRight, priceTop, priceBottom, rY, row.resistance, accentColor);
+
+          // Glowing touch dots along ceiling
+          if (row.touch_dates && row.touch_prices) {
+            row.touch_dates.forEach((dt, k) => {
+              const tIdx = dateToIdx.get(dt);
+              if (tIdx == null) return;
+              const tx = xOf(tIdx);
+              const ty = yOf(row.touch_prices[k] ?? row.resistance);
+              ctx.save();
+              ctx.fillStyle = accentColor;
+              ctx.globalAlpha = 0.28;
+              ctx.beginPath();
+              ctx.arc(tx, ty, 6.5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.globalAlpha = 1;
+              ctx.beginPath();
+              ctx.arc(tx, ty, 3, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            });
+          }
+        }
+
+        // --- VOLUME HISTOGRAM ---
         for (let i = 0; i < bars.length; i++) {
           const b = bars[i];
-          const isEvent = !isVcp && i === eventIdx;
+          const isHighlight = (mode === "VF" || mode === "EP") && i === eventIdx;
           const isUp = b[4] >= b[1];
           const yTop = yVol(b[5]);
           const vh = Math.max(1.5, volBottom - yTop);
           ctx.save();
-          ctx.fillStyle = isEvent ? accentColor : (isUp ? cUp : cDown);
-          ctx.globalAlpha = isEvent ? 0.95 : 0.36;
+          ctx.fillStyle = isHighlight ? (mode === "EP" ? cUp : accentColor) : (isUp ? cUp : cDown);
+          ctx.globalAlpha = isHighlight ? 0.96 : 0.36;
           ctx.fillRect(xOf(i) - candleW / 2, yTop, candleW, vh);
           ctx.restore();
         }
 
-        // 50D Average Volume Line
+        // 50D Average Volume Overlay
         ctx.save();
         ctx.strokeStyle = cVavg;
         ctx.lineWidth = 1.1;
@@ -960,7 +1309,7 @@
         ctx.stroke();
         ctx.restore();
 
-        // Crosshair
+        // --- HOVER CROSSHAIR ---
         if (hoverIdx >= 0 && hoverIdx < bars.length) {
           const hx = Math.round(xOf(hoverIdx)) + 0.5;
           const hy = Math.round(yOf(bars[hoverIdx][4])) + 0.5;
@@ -987,12 +1336,12 @@
         const relX = e.clientX - rect.left - 4;
         const idx = Math.max(0, Math.min(bars.length - 1, Math.floor((relX / plotW) * bars.length)));
         draw(idx);
-        updateTape(tapeEl, bars, avgVol, idx, isVcp);
+        updateTape(tapeEl, bars, avgVol, idx, mode);
       });
 
       wrap.addEventListener("mouseleave", () => {
         draw(-1);
-        updateTape(tapeEl, bars, avgVol, bars.length - 1, isVcp);
+        updateTape(tapeEl, bars, avgVol, bars.length - 1, mode);
       });
     }
 
@@ -1009,38 +1358,38 @@
         }
         localStorage.setItem("ft_saved_syms", JSON.stringify([...savedSet]));
         updateCounts();
-        if ((activeMode === "VF" && vfTier === "SAVED") || (activeMode === "VCP" && vcpStatus === "SAVED")) {
-          render(true);
-        }
+        const viewingSaved =
+          (activeMode === "VF" && vfTier === "SAVED") ||
+          (activeMode === "VCP" && vcpStatus === "SAVED") ||
+          (activeMode === "HTF" && htfStatus === "SAVED") ||
+          (activeMode === "EP" && epStatus === "SAVED") ||
+          (activeMode === "HR" && hrStatus === "SAVED");
+        if (viewingSaved) render(true);
       });
     }
 
-    function buildVfCard(row) {
+    function buildCardShell({ row, accentClass, chipsHtml, dayChg, kpisHtml, footMetaHtml, mode }) {
       const card = document.createElement("article");
       card.className = "card";
-      const bars = row.bars || [];
-      const lastBar = bars.length ? bars[bars.length - 1] : null;
-      const prevBar = bars.length > 1 ? bars[bars.length - 2] : null;
-      const dayChg = lastBar && prevBar && prevBar[4] ? ((lastBar[4] - prevBar[4]) / prevBar[4]) * 100 : row.day_chg_pct;
       const chgSign = dayChg > 0 ? "+" : "";
       const isSaved = savedSet.has(row.symbol);
       const tvUrl = `https://www.tradingview.com/chart/?symbol=NSE%3A${encodeURIComponent(row.symbol)}`;
       const scrUrl = `https://www.screener.in/company/${encodeURIComponent(row.symbol)}/consolidated/`;
 
       card.innerHTML = `
-        <div class="card-accent accent-${row.tier}"></div>
+        <div class="card-accent ${accentClass}"></div>
         <div class="card-head">
           <div class="id-block">
             <div class="sym-row">
               <span class="ticker">${row.symbol}</span>
-              <span class="chip chip-${row.tier}">${row.tier}</span>
+              ${chipsHtml}
             </div>
             <div class="company-name" title="${row.name || row.symbol}">${row.name || "NSE Equity"}</div>
           </div>
           <div class="right-cluster">
             <div class="price-block">
               <div class="ltp">₹${fmtCompact(row.ltp)}</div>
-              <div class="chg ${dayChg >= 0 ? "up" : "down"}">${chgSign}${dayChg.toFixed(2)}%</div>
+              <div class="chg ${dayChg >= 0 ? "up" : "down"}">${chgSign}${Number(dayChg).toFixed(2)}%</div>
             </div>
             <div class="rs-box ${rsClass(row.rs_rating)}" title="Relative Strength Rating (1–99)">
               <span class="rs-lbl">RS</span>
@@ -1048,120 +1397,182 @@
             </div>
           </div>
         </div>
+        <div class="kpi-strip">${kpisHtml}</div>
+        <div class="chart-zone">
+          <div class="tape-readout"></div>
+          <div class="chart-canvas-wrap"></div>
+        </div>
+        <div class="card-foot">
+          <div class="foot-meta">${footMetaHtml}</div>
+          <div class="foot-actions">
+            <button class="action-btn save-btn ${isSaved ? "saved" : ""}">${isSaved ? "★ Saved" : "☆ Save"}</button>
+            <a class="action-btn" href="${tvUrl}" target="_blank" rel="noopener">TV ↗</a>
+            <a class="action-btn" href="${scrUrl}" target="_blank" rel="noopener">SCR ↗</a>
+          </div>
+        </div>
+      `;
 
-        <div class="kpi-strip">
+      wireSaveBtn(card.querySelector(".save-btn"), row.symbol);
+      attachChart(card.querySelector(".chart-canvas-wrap"), card.querySelector(".tape-readout"), row, mode);
+      return card;
+    }
+
+    function buildVfCard(row) {
+      const bars = getBars(row);
+      const last = bars.length ? bars[bars.length - 1] : null;
+      const prev = bars.length > 1 ? bars[bars.length - 2] : null;
+      const dayChg = last && prev && prev[4] ? ((last[4] - prev[4]) / prev[4]) * 100 : row.day_chg_pct;
+      return buildCardShell({
+        row,
+        mode: "VF",
+        accentClass: `accent-${row.tier}`,
+        chipsHtml: `<span class="chip chip-${row.tier}">${row.tier}</span>`,
+        dayChg,
+        kpisHtml: `
           <div class="kpi"><div class="kpi-k">Footprint</div><div class="kpi-v">${row.days_ago === 0 ? "Today" : row.days_ago + "d ago"}</div></div>
           <div class="kpi"><div class="kpi-k">Vol Surge</div><div class="kpi-v">${row.vol_mult}× 50D</div></div>
           <div class="kpi"><div class="kpi-k">Turnover</div><div class="kpi-v">₹${row.turnover_cr} Cr</div></div>
           <div class="kpi"><div class="kpi-k">vs Event</div><div class="kpi-v ${row.dist_pct >= 0 ? "up" : "down"}">${row.dist_pct > 0 ? "+" : ""}${row.dist_pct}%</div></div>
-        </div>
-
-        <div class="chart-zone">
-          <div class="tape-readout"></div>
-          <div class="chart-canvas-wrap"></div>
-        </div>
-
-        <div class="card-foot">
-          <div class="foot-meta">
-            <span class="dot ${row.candle === "GREEN" ? "dot-up" : "dot-down"}"></span>
-            <span>Event: ${fmtDateShort(row.event_date)} (${row.day_chg_pct > 0 ? "+" : ""}${row.day_chg_pct}%)</span>
-            <span>·</span>
-            <span>${row.history_yrs}y hist</span>
-          </div>
-          <div class="foot-actions">
-            <button class="action-btn save-btn ${isSaved ? "saved" : ""}">${isSaved ? "★ Saved" : "☆ Save"}</button>
-            <a class="action-btn" href="${tvUrl}" target="_blank" rel="noopener">TV ↗</a>
-            <a class="action-btn" href="${scrUrl}" target="_blank" rel="noopener">SCR ↗</a>
-          </div>
-        </div>
-      `;
-
-      wireSaveBtn(card.querySelector(".save-btn"), row.symbol);
-      attachChart(card.querySelector(".chart-canvas-wrap"), card.querySelector(".tape-readout"), row, "VF");
-      return card;
+        `,
+        footMetaHtml: `
+          <span class="dot ${row.candle === "GREEN" ? "dot-up" : "dot-down"}"></span>
+          <span>Event: ${fmtDateShort(row.event_date)} (${row.day_chg_pct > 0 ? "+" : ""}${row.day_chg_pct}%)</span>
+          <span>·</span>
+          <span>${row.history_yrs}y hist</span>
+        `
+      });
     }
 
     function buildVcpCard(row) {
-      const card = document.createElement("article");
-      card.className = "card";
-      const isSaved = savedSet.has(row.symbol);
-      const chgSign = row.day_chg_pct > 0 ? "+" : "";
       const distSign = row.dist_pivot_pct > 0 ? "+" : "";
       const seqDepths = (row.contractions || []).map(c => `${c.depth}%`).join("→");
       const seqDays = (row.contractions || []).map(c => `${c.days}d`).join("→");
-      const tvUrl = `https://www.tradingview.com/chart/?symbol=NSE%3A${encodeURIComponent(row.symbol)}`;
-      const scrUrl = `https://www.screener.in/company/${encodeURIComponent(row.symbol)}/consolidated/`;
-
-      card.innerHTML = `
-        <div class="card-accent accent-${row.status}"></div>
-        <div class="card-head">
-          <div class="id-block">
-            <div class="sym-row">
-              <span class="ticker">${row.symbol}</span>
-              <span class="chip chip-${row.status}">${STATUS_LABEL[row.status] || row.status}</span>
-              <span class="chip" style="background:var(--surface-2);color:var(--text-2);border:1px solid var(--border)">${row.t_count}T · ${row.base_weeks}w</span>
-            </div>
-            <div class="company-name" title="${row.name || row.symbol}">${row.name || "NSE Equity"}</div>
-          </div>
-          <div class="right-cluster">
-            <div class="price-block">
-              <div class="ltp">₹${fmtCompact(row.ltp)}</div>
-              <div class="chg ${row.day_chg_pct >= 0 ? "up" : "down"}">${chgSign}${row.day_chg_pct.toFixed(2)}%</div>
-            </div>
-            <div class="rs-box ${rsClass(row.rs_rating)}" title="Relative Strength Rating (1–99)">
-              <span class="rs-lbl">RS</span>
-              <span class="rs-val">${row.rs_rating ?? "—"}</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="kpi-strip">
-          <div class="kpi" title="Progressive price contractions"><div class="kpi-k">Contractions</div><div class="kpi-v">${seqDepths}</div></div>
-          <div class="kpi" title="Pullback time contraction"><div class="kpi-k">Time Decay</div><div class="kpi-v">${seqDays}</div></div>
-          <div class="kpi" title="Final contraction volume vs 50D avg"><div class="kpi-k">Vol Dry-Up</div><div class="kpi-v up">${row.vol_dry_ratio}× 50D</div></div>
-          <div class="kpi" title="Actionable pivot trigger"><div class="kpi-k">Pivot</div><div class="kpi-v">₹${fmtCompact(row.pivot)} <span class="${row.dist_pivot_pct >= 0 ? "up" : ""}">(${distSign}${row.dist_pivot_pct}%)</span></div></div>
-        </div>
-
-        <div class="chart-zone">
-          <div class="tape-readout"></div>
-          <div class="chart-canvas-wrap"></div>
-        </div>
-
-        <div class="card-foot">
-          <div class="foot-meta">
-            <span>Prior run <strong class="up">+${row.prior_uptrend_pct}%</strong></span>
-            <span>·</span>
-            <span>52WH <strong>${row.from_52w_high_pct}%</strong></span>
-            <span>·</span>
-            <span>200SMA ↑${row.sma200_up_months}m</span>
-          </div>
-          <div class="foot-actions">
-            <button class="action-btn save-btn ${isSaved ? "saved" : ""}">${isSaved ? "★ Saved" : "☆ Save"}</button>
-            <a class="action-btn" href="${tvUrl}" target="_blank" rel="noopener">TV ↗</a>
-            <a class="action-btn" href="${scrUrl}" target="_blank" rel="noopener">SCR ↗</a>
-          </div>
-        </div>
-      `;
-
-      wireSaveBtn(card.querySelector(".save-btn"), row.symbol);
-      attachChart(card.querySelector(".chart-canvas-wrap"), card.querySelector(".tape-readout"), row, "VCP");
-      return card;
+      return buildCardShell({
+        row,
+        mode: "VCP",
+        accentClass: `accent-${row.status}`,
+        chipsHtml: `
+          <span class="chip chip-${row.status}">${STATUS_LABEL[row.status] || row.status}</span>
+          <span class="chip chip-neutral">${row.t_count}T · ${row.base_weeks}w</span>
+          ${row.textbook ? `<span class="chip chip-good">TEXTBOOK</span>` : ""}
+        `,
+        dayChg: row.day_chg_pct,
+        kpisHtml: `
+          <div class="kpi"><div class="kpi-k">Contractions</div><div class="kpi-v">${seqDepths}</div></div>
+          <div class="kpi"><div class="kpi-k">Swings</div><div class="kpi-v">${seqDays}</div></div>
+          <div class="kpi"><div class="kpi-k">Vol Dry-Up</div><div class="kpi-v up">${row.vol_dry_ratio}× 50D</div></div>
+          <div class="kpi"><div class="kpi-k">Pivot</div><div class="kpi-v">₹${fmtCompact(row.pivot)} <span class="${row.dist_pivot_pct >= 0 ? "up" : ""}">(${distSign}${row.dist_pivot_pct}%)</span></div></div>
+        `,
+        footMetaHtml: `
+          <span>Prior <strong class="up">+${row.prior_uptrend_pct}%</strong></span>
+          <span>·</span>
+          <span>52WH <strong>${row.from_52w_high_pct}%</strong></span>
+          <span>·</span>
+          <span>200SMA ↑${row.sma200_up_months}m</span>
+        `
+      });
     }
 
+    function buildHtfCard(row) {
+      const distSign = row.dist_pivot_pct > 0 ? "+" : "";
+      return buildCardShell({
+        row,
+        mode: "HTF",
+        accentClass: `accent-${row.status}`,
+        chipsHtml: `
+          <span class="chip chip-${row.status}">${STATUS_LABEL[row.status] || row.status}</span>
+          ${row.textbook ? `<span class="chip chip-good">100%+ TEXTBOOK</span>` : `<span class="chip chip-neutral">${row.flag_weeks}w FLAG</span>`}
+        `,
+        dayChg: row.day_chg_pct,
+        kpisHtml: `
+          <div class="kpi"><div class="kpi-k">Flagpole</div><div class="kpi-v up">+${row.pole_gain_pct}% / ${row.pole_days}d</div></div>
+          <div class="kpi"><div class="kpi-k">Flag Depth</div><div class="kpi-v">-${row.flag_depth_pct}% / ${row.flag_weeks}w</div></div>
+          <div class="kpi"><div class="kpi-k">Vol Dry-Up</div><div class="kpi-v up">${row.vol_contraction_ratio}× Pole</div></div>
+          <div class="kpi"><div class="kpi-k">Pivot</div><div class="kpi-v">₹${fmtCompact(row.pivot)} <span class="${row.dist_pivot_pct >= 0 ? "up" : ""}">(${distSign}${row.dist_pivot_pct}%)</span></div></div>
+        `,
+        footMetaHtml: `
+          <span>Pole low <strong>₹${fmtCompact(row.pole_low)}</strong></span>
+          <span>·</span>
+          <span>Flag low <strong>₹${fmtCompact(row.flag_low)}</strong></span>
+          <span>·</span>
+          <span>₹${row.avg_turnover_cr} Cr avg</span>
+        `
+      });
+    }
+
+    function buildEpCard(row) {
+      const gapSign = row.ep_gap_pct > 0 ? "+" : "";
+      const p3mSign = row.prior_3m_pct > 0 ? "+" : "";
+      const distSign = row.dist_ep_close_pct > 0 ? "+" : "";
+      const epTypeLabel = row.ep_type === "NEGLECTED" ? "NEGLECTED" : (row.ep_type === "RANGE_BO" ? "RANGE BO" : "CATALYST");
+      const epTypeCls = row.ep_type === "NEGLECTED" ? "chip-violet" : "chip-neutral";
+      return buildCardShell({
+        row,
+        mode: "EP",
+        accentClass: `accent-${row.status}`,
+        chipsHtml: `
+          <span class="chip chip-${row.status}">${STATUS_LABEL[row.status] || row.status}</span>
+          <span class="chip ${epTypeCls}">${epTypeLabel}</span>
+        `,
+        dayChg: row.day_chg_pct,
+        kpisHtml: `
+          <div class="kpi"><div class="kpi-k">EP Move</div><div class="kpi-v up">+${row.ep_gain_pct}% / Gap ${gapSign}${row.ep_gap_pct}%</div></div>
+          <div class="kpi"><div class="kpi-k">EP Volume</div><div class="kpi-v">${row.ep_vol_mult}× 50D</div></div>
+          <div class="kpi"><div class="kpi-k">Prior 3M</div><div class="kpi-v">${p3mSign}${row.prior_3m_pct}%</div></div>
+          <div class="kpi"><div class="kpi-k">vs EP Close</div><div class="kpi-v ${row.dist_ep_close_pct >= 0 ? "up" : "down"}">${distSign}${row.dist_ep_close_pct}%</div></div>
+        `,
+        footMetaHtml: `
+          <span>EP: <strong>${fmtDateShort(row.ep_date)}</strong></span>
+          <span>·</span>
+          <span>Stop/Low <strong>₹${fmtCompact(row.ep_low)}</strong></span>
+          <span>·</span>
+          <span>Close Pos <strong>${row.close_range_pos}%</strong></span>
+          <span>·</span>
+          <span>₹${row.ep_turnover_cr} Cr</span>
+        `
+      });
+    }
+
+    function buildHrCard(row) {
+      const distSign = row.dist_res_pct > 0 ? "+" : "";
+      return buildCardShell({
+        row,
+        mode: "HR",
+        accentClass: `accent-${row.status}`,
+        chipsHtml: `
+          <span class="chip chip-${row.status}">${STATUS_LABEL[row.status] || row.status}</span>
+          <span class="chip chip-neutral">${row.touches} TOUCHES</span>
+          ${row.higher_lows ? `<span class="chip chip-good">ASCENDING</span>` : ""}
+        `,
+        dayChg: row.day_chg_pct,
+        kpisHtml: `
+          <div class="kpi"><div class="kpi-k">Resistance</div><div class="kpi-v">₹${fmtCompact(row.resistance)}</div></div>
+          <div class="kpi"><div class="kpi-k">Distance</div><div class="kpi-v ${row.dist_res_pct >= 0 ? "up" : ""}">${distSign}${row.dist_res_pct}%</div></div>
+          <div class="kpi"><div class="kpi-k">Touches</div><div class="kpi-v">${row.touches}× / ${row.span_weeks}w</div></div>
+          <div class="kpi"><div class="kpi-k">Pressure</div><div class="kpi-v ${row.higher_lows ? "up" : ""}">${row.higher_lows ? "Higher Lows" : "Flat Base"}</div></div>
+        `,
+        footMetaHtml: `
+          <span>Today Vol <strong>${row.today_vol_ratio}× 50D</strong></span>
+          <span>·</span>
+          <span>Avg Turnover <strong>₹${row.avg_turnover_cr} Cr</strong></span>
+        `
+      });
+    }
+
+    // --- FILTERING & COUNTS ---
     function getVfBase() {
       const q = document.getElementById("vfSearch").value.trim().toUpperCase();
       const minRS = Number(document.getElementById("vfRsFilter").value);
       const candle = document.getElementById("vfCandleFilter").value;
       const maxDays = Number(document.getElementById("vfDaysFilter").value);
       const minTurn = Number(document.getElementById("vfTurnoverFilter").value);
-      return vfRows.filter(r => {
-        if (q && !`${r.symbol} ${r.name || ""}`.toUpperCase().includes(q)) return false;
-        if (minRS > 0 && (r.rs_rating == null || r.rs_rating < minRS)) return false;
-        if (candle !== "ALL" && r.candle !== candle) return false;
-        if (r.days_ago > maxDays) return false;
-        if (r.turnover_cr < minTurn) return false;
-        return true;
-      });
+      return vfRows.filter(r =>
+        (!q || `${r.symbol} ${r.name || ""}`.toUpperCase().includes(q)) &&
+        (minRS === 0 || (r.rs_rating ?? 0) >= minRS) &&
+        (candle === "ALL" || r.candle === candle) &&
+        r.days_ago <= maxDays &&
+        r.turnover_cr >= minTurn
+      );
     }
 
     function getVcpBase() {
@@ -1169,29 +1580,98 @@
       const minRS = Number(document.getElementById("vcpRsFilter").value);
       const minT = Number(document.getElementById("vcpTFilter").value);
       const maxTight = Number(document.getElementById("vcpTightFilter").value);
-      return vcpRows.filter(r => {
-        if (q && !`${r.symbol} ${r.name || ""}`.toUpperCase().includes(q)) return false;
-        if ((r.rs_rating ?? 0) < minRS) return false;
-        if (r.t_count < minT) return false;
-        if (r.final_depth > maxTight) return false;
-        return true;
-      });
+      const maxDry = Number(document.getElementById("vcpDryFilter").value);
+      return vcpRows.filter(r =>
+        (!q || `${r.symbol} ${r.name || ""}`.toUpperCase().includes(q)) &&
+        (r.rs_rating ?? 0) >= minRS &&
+        r.t_count >= minT &&
+        r.final_depth <= maxTight &&
+        r.vol_dry_ratio <= maxDry
+      );
+    }
+
+    function getHtfBase() {
+      const q = document.getElementById("htfSearch").value.trim().toUpperCase();
+      const minPole = Number(document.getElementById("htfPoleFilter").value);
+      const maxDepth = Number(document.getElementById("htfDepthFilter").value);
+      return htfRows.filter(r =>
+        (!q || `${r.symbol} ${r.name || ""}`.toUpperCase().includes(q)) &&
+        r.pole_gain_pct >= minPole &&
+        r.flag_depth_pct <= maxDepth
+      );
+    }
+
+    function getEpBase() {
+      const q = document.getElementById("epSearch").value.trim().toUpperCase();
+      const minGain = Number(document.getElementById("epGainFilter").value);
+      const minVol = Number(document.getElementById("epVolFilter").value);
+      const maxDays = Number(document.getElementById("epDaysFilter").value);
+      return epRows.filter(r =>
+        (!q || `${r.symbol} ${r.name || ""}`.toUpperCase().includes(q)) &&
+        r.ep_gain_pct >= minGain &&
+        r.ep_vol_mult >= minVol &&
+        r.days_ago <= maxDays
+      );
+    }
+
+    function getHrBase() {
+      const q = document.getElementById("hrSearch").value.trim().toUpperCase();
+      const minTouch = Number(document.getElementById("hrTouchFilter").value);
+      const minRS = Number(document.getElementById("hrRsFilter").value);
+      return hrRows.filter(r =>
+        (!q || `${r.symbol} ${r.name || ""}`.toUpperCase().includes(q)) &&
+        r.touches >= minTouch &&
+        (r.rs_rating ?? 0) >= minRS
+      );
     }
 
     function updateCounts() {
-      const vfBase = getVfBase();
-      document.getElementById("vf-all").textContent = vfBase.length;
-      document.getElementById("vf-hve").textContent = vfBase.filter(r => r.tier === "HVE").length;
-      document.getElementById("vf-hv52").textContent = vfBase.filter(r => r.tier === "HV52W").length;
-      document.getElementById("vf-hvq").textContent = vfBase.filter(r => r.tier === "HVQ").length;
-      document.getElementById("vf-saved").textContent = vfBase.filter(r => savedSet.has(r.symbol)).length;
+      const vfB = getVfBase();
+      document.getElementById("vf-all").textContent = vfB.length;
+      document.getElementById("vf-hve").textContent = vfB.filter(r => r.tier === "HVE").length;
+      document.getElementById("vf-hv52").textContent = vfB.filter(r => r.tier === "HV52W").length;
+      document.getElementById("vf-hvq").textContent = vfB.filter(r => r.tier === "HVQ").length;
+      document.getElementById("vf-saved").textContent = vfB.filter(r => savedSet.has(r.symbol)).length;
 
-      const vcpBase = getVcpBase();
-      document.getElementById("vcp-all").textContent = vcpBase.length;
-      document.getElementById("vcp-bo").textContent = vcpBase.filter(r => r.status === "BREAKOUT").length;
-      document.getElementById("vcp-pr").textContent = vcpBase.filter(r => r.status === "PIVOT_READY").length;
-      document.getElementById("vcp-fm").textContent = vcpBase.filter(r => r.status === "FORMING").length;
-      document.getElementById("vcp-saved").textContent = vcpBase.filter(r => savedSet.has(r.symbol)).length;
+      const vcpB = getVcpBase();
+      document.getElementById("vcp-all").textContent = vcpB.length;
+      document.getElementById("vcp-bo").textContent = vcpB.filter(r => r.status === "BREAKOUT").length;
+      document.getElementById("vcp-pr").textContent = vcpB.filter(r => r.status === "PIVOT_READY").length;
+      document.getElementById("vcp-fm").textContent = vcpB.filter(r => r.status === "FORMING").length;
+      document.getElementById("vcp-tb").textContent = vcpB.filter(r => r.textbook).length;
+      document.getElementById("vcp-saved").textContent = vcpB.filter(r => savedSet.has(r.symbol)).length;
+
+      const htfB = getHtfBase();
+      document.getElementById("htf-all").textContent = htfB.length;
+      document.getElementById("htf-bo").textContent = htfB.filter(r => r.status === "BREAKOUT").length;
+      document.getElementById("htf-pr").textContent = htfB.filter(r => r.status === "PIVOT_READY").length;
+      document.getElementById("htf-fm").textContent = htfB.filter(r => r.status === "FORMING").length;
+      document.getElementById("htf-tb").textContent = htfB.filter(r => r.textbook).length;
+      document.getElementById("htf-saved").textContent = htfB.filter(r => savedSet.has(r.symbol)).length;
+
+      const epB = getEpBase();
+      document.getElementById("ep-all").textContent = epB.length;
+      document.getElementById("ep-fresh").textContent = epB.filter(r => r.status === "FRESH_EP").length;
+      document.getElementById("ep-hold").textContent = epB.filter(r => r.status === "HOLDING_EP").length;
+      document.getElementById("ep-ext").textContent = epB.filter(r => r.status === "EXTENDED_EP").length;
+      document.getElementById("ep-neg").textContent = epB.filter(r => r.ep_type === "NEGLECTED").length;
+      document.getElementById("ep-saved").textContent = epB.filter(r => savedSet.has(r.symbol)).length;
+
+      const hrB = getHrBase();
+      document.getElementById("hr-all").textContent = hrB.length;
+      document.getElementById("hr-bo").textContent = hrB.filter(r => r.status === "BREAKOUT").length;
+      document.getElementById("hr-at").textContent = hrB.filter(r => r.status === "AT_RESISTANCE").length;
+      document.getElementById("hr-ap").textContent = hrB.filter(r => r.status === "APPROACHING").length;
+      document.getElementById("hr-asc").textContent = hrB.filter(r => r.higher_lows).length;
+      document.getElementById("hr-saved").textContent = hrB.filter(r => savedSet.has(r.symbol)).length;
+    }
+
+    function buildCardForMode(row, mode) {
+      if (mode === "VF") return buildVfCard(row);
+      if (mode === "VCP") return buildVcpCard(row);
+      if (mode === "HTF") return buildHtfCard(row);
+      if (mode === "EP") return buildEpCard(row);
+      return buildHrCard(row);
     }
 
     function render(resetPage = true) {
@@ -1200,54 +1680,101 @@
 
       if (activeMode === "VF") {
         const base = getVfBase();
-        filteredRows = base.filter(r => {
-          if (vfTier === "SAVED") return savedSet.has(r.symbol);
-          if (vfTier !== "ALL") return r.tier === vfTier;
-          return true;
-        });
-        const sortBy = document.getElementById("vfSortFilter").value;
+        filteredRows = base.filter(r => vfTier === "SAVED" ? savedSet.has(r.symbol) : (vfTier === "ALL" || r.tier === vfTier));
+        const s = document.getElementById("vfSortFilter").value;
         filteredRows.sort((a, b) => {
-          const rsA = a.rs_rating ?? -1, rsB = b.rs_rating ?? -1;
-          if (sortBy === "rs") return rsB - rsA || a.days_ago - b.days_ago || b.turnover_cr - a.turnover_cr;
-          if (sortBy === "recent") return a.days_ago - b.days_ago || rsB - rsA || b.turnover_cr - a.turnover_cr;
-          if (sortBy === "tier") return TIER_RANK[a.tier] - TIER_RANK[b.tier] || rsB - rsA;
-          if (sortBy === "vol_mult") return b.vol_mult - a.vol_mult;
-          if (sortBy === "turnover") return b.turnover_cr - a.turnover_cr;
-          if (sortBy === "dist") return b.dist_pct - a.dist_pct;
-          return 0;
+          const rA = a.rs_rating ?? -1, rB = b.rs_rating ?? -1;
+          if (s === "rs") return rB - rA || a.days_ago - b.days_ago || b.turnover_cr - a.turnover_cr;
+          if (s === "recent") return a.days_ago - b.days_ago || rB - rA;
+          if (s === "tier") return TIER_RANK[a.tier] - TIER_RANK[b.tier] || rB - rA;
+          if (s === "vol_mult") return b.vol_mult - a.vol_mult;
+          if (s === "turnover") return b.turnover_cr - a.turnover_cr;
+          return b.dist_pct - a.dist_pct;
         });
-      } else {
+      } else if (activeMode === "VCP") {
         const base = getVcpBase();
         filteredRows = base.filter(r => {
           if (vcpStatus === "SAVED") return savedSet.has(r.symbol);
-          if (vcpStatus !== "ALL") return r.status === vcpStatus;
-          return true;
+          if (vcpStatus === "TEXTBOOK") return Boolean(r.textbook);
+          return vcpStatus === "ALL" || r.status === vcpStatus;
         });
-        const sortBy = document.getElementById("vcpSortFilter").value;
+        const s = document.getElementById("vcpSortFilter").value;
         filteredRows.sort((a, b) => {
-          if (sortBy === "status") return STATUS_RANK[a.status] - STATUS_RANK[b.status] || b.rs_rating - a.rs_rating || a.final_depth - b.final_depth;
-          if (sortBy === "rs") return b.rs_rating - a.rs_rating || a.final_depth - b.final_depth;
-          if (sortBy === "pivot") return Math.abs(a.dist_pivot_pct) - Math.abs(b.dist_pivot_pct);
-          if (sortBy === "tight") return a.final_depth - b.final_depth || b.rs_rating - a.rs_rating;
-          if (sortBy === "dry") return a.vol_dry_ratio - b.vol_dry_ratio || b.rs_rating - a.rs_rating;
-          return 0;
+          if (s === "status") return VCP_STATUS_RANK[a.status] - VCP_STATUS_RANK[b.status] || (b.textbook ? 1 : 0) - (a.textbook ? 1 : 0) || b.rs_rating - a.rs_rating;
+          if (s === "rs") return b.rs_rating - a.rs_rating || a.final_depth - b.final_depth;
+          if (s === "pivot") return Math.abs(a.dist_pivot_pct) - Math.abs(b.dist_pivot_pct);
+          if (s === "tight") return a.final_depth - b.final_depth || b.rs_rating - a.rs_rating;
+          return a.vol_dry_ratio - b.vol_dry_ratio || b.rs_rating - a.rs_rating;
+        });
+      } else if (activeMode === "HTF") {
+        const base = getHtfBase();
+        filteredRows = base.filter(r => {
+          if (htfStatus === "SAVED") return savedSet.has(r.symbol);
+          if (htfStatus === "TEXTBOOK") return Boolean(r.textbook);
+          return htfStatus === "ALL" || r.status === htfStatus;
+        });
+        const s = document.getElementById("htfSortFilter").value;
+        filteredRows.sort((a, b) => {
+          if (s === "status") return VCP_STATUS_RANK[a.status] - VCP_STATUS_RANK[b.status] || b.pole_gain_pct - a.pole_gain_pct;
+          if (s === "pole") return b.pole_gain_pct - a.pole_gain_pct;
+          if (s === "depth") return a.flag_depth_pct - b.flag_depth_pct;
+          if (s === "rs") return (b.rs_rating ?? 0) - (a.rs_rating ?? 0);
+          return Math.abs(a.dist_pivot_pct) - Math.abs(b.dist_pivot_pct);
+        });
+      } else if (activeMode === "EP") {
+        const base = getEpBase();
+        filteredRows = base.filter(r => {
+          if (epStatus === "SAVED") return savedSet.has(r.symbol);
+          if (epStatus === "NEGLECTED") return r.ep_type === "NEGLECTED";
+          return epStatus === "ALL" || r.status === epStatus;
+        });
+        const s = document.getElementById("epSortFilter").value;
+        filteredRows.sort((a, b) => {
+          if (s === "fresh") return EP_STATUS_RANK[a.status] - EP_STATUS_RANK[b.status] || b.ep_vol_mult - a.ep_vol_mult;
+          if (s === "vol") return b.ep_vol_mult - a.ep_vol_mult;
+          if (s === "gain") return b.ep_gain_pct - a.ep_gain_pct;
+          if (s === "rs") return (b.rs_rating ?? 0) - (a.rs_rating ?? 0);
+          return b.ep_turnover_cr - a.ep_turnover_cr;
+        });
+      } else {
+        const base = getHrBase();
+        filteredRows = base.filter(r => {
+          if (hrStatus === "SAVED") return savedSet.has(r.symbol);
+          if (hrStatus === "ASCENDING") return Boolean(r.higher_lows);
+          return hrStatus === "ALL" || r.status === hrStatus;
+        });
+        const s = document.getElementById("hrSortFilter").value;
+        filteredRows.sort((a, b) => {
+          if (s === "status") return HR_STATUS_RANK[a.status] - HR_STATUS_RANK[b.status] || b.touches - a.touches || (b.rs_rating ?? 0) - (a.rs_rating ?? 0);
+          if (s === "touches") return b.touches - a.touches || b.span_days - a.span_days;
+          if (s === "closest") return Math.abs(a.dist_res_pct) - Math.abs(b.dist_res_pct);
+          if (s === "rs") return (b.rs_rating ?? 0) - (a.rs_rating ?? 0);
+          return b.span_days - a.span_days;
         });
       }
 
       const grid = document.getElementById("grid");
       grid.innerHTML = "";
       if (!filteredRows.length) {
-        const msg = activeMode === "VCP" && !vcpRows.length
-          ? "No VCP scan data yet. Run the GitHub Action workflow once after updating scan.py."
-          : "No stocks match your current filters.";
-        grid.innerHTML = `<div class="empty">${msg}</div>`;
+        if (!dataLoaded) {
+          grid.innerHTML = `
+            <div class="empty">
+              <div><strong>No live data.json found</strong> (expected when previewing outside GitHub Pages).</div>
+              <div>Click below to load realistic sample NSE setups across all 5 tabs.</div>
+              <button class="demo-btn" id="loadDemoBtn">Load Interactive Demo Data</button>
+            </div>
+          `;
+          document.getElementById("loadDemoBtn").addEventListener("click", loadDemoData);
+        } else {
+          grid.innerHTML = `<div class="empty">No stocks match your current filters.</div>`;
+        }
         document.getElementById("moreWrap").style.display = "none";
         return;
       }
 
       const frag = document.createDocumentFragment();
       for (const row of filteredRows.slice(0, visibleCount)) {
-        frag.appendChild(activeMode === "VF" ? buildVfCard(row) : buildVcpCard(row));
+        frag.appendChild(buildCardForMode(row, activeMode));
       }
       grid.appendChild(frag);
       updateMoreBtn();
@@ -1268,7 +1795,7 @@
       const grid = document.getElementById("grid");
       const frag = document.createDocumentFragment();
       for (const row of filteredRows.slice(visibleCount, visibleCount + PAGE_SIZE)) {
-        frag.appendChild(activeMode === "VF" ? buildVfCard(row) : buildVcpCard(row));
+        frag.appendChild(buildCardForMode(row, activeMode));
       }
       visibleCount += PAGE_SIZE;
       grid.appendChild(frag);
@@ -1281,39 +1808,186 @@
       });
     }
 
-    // Mode Switching
+    function hydratePayload(data) {
+      dataLoaded = true;
+      barsMap = data.bars_map || {};
+      vfRows = data.results || [];
+      vcpRows = data.vcp_results || [];
+      htfRows = data.htf_results || [];
+      epRows = data.ep_results || [];
+      hrRows = data.hr_results || [];
+
+      document.getElementById("m-vf").textContent = vfRows.length;
+      document.getElementById("m-vcp").textContent = vcpRows.length;
+      document.getElementById("m-htf").textContent = htfRows.length;
+      document.getElementById("m-ep").textContent = epRows.length;
+      document.getElementById("m-hr").textContent = hrRows.length;
+      document.getElementById("meta").textContent = `${data.updated_at} · ${data.scanned_count} NSE`;
+      render(true);
+    }
+
+    // --- INTERACTIVE DEMO DATA GENERATOR (For Canvas Preview) ---
+    function genDates(n = 140) {
+      const dates = [];
+      let d = new Date("2026-12-08T00:00:00");
+      while (dates.length < n) {
+        const day = d.getDay();
+        if (day !== 0 && day !== 6) {
+          dates.unshift(d.toISOString().slice(0, 10));
+        }
+        d.setDate(d.getDate() - 1);
+      }
+      return dates;
+    }
+
+    function makeBars(dates, priceCurve, volBase, spikeIdx = -1, spikeMult = 5) {
+      return dates.map((dt, i) => {
+        const c = Number(priceCurve[i].toFixed(2));
+        const prev = i > 0 ? priceCurve[i - 1] : c * 0.99;
+        const o = Number((prev + (c - prev) * 0.25).toFixed(2));
+        const spread = Math.max(c * 0.012, Math.abs(c - o) * 0.45);
+        const h = Number((Math.max(o, c) + spread * 0.65).toFixed(2));
+        const l = Number((Math.min(o, c) - spread * 0.55).toFixed(2));
+        const v = Math.round(volBase * (0.65 + (i % 7) * 0.1) * (i === spikeIdx ? spikeMult : 1));
+        return [dt, o, h, l, c, v];
+      });
+    }
+
+    function loadDemoData() {
+      const dates = genDates(140);
+      const n = dates.length;
+
+      // 1. VF Demo Bars (volume spike 4 days ago)
+      const vfCurve = Array.from({ length: n }, (_, i) => 420 + i * 1.4 + Math.sin(i / 6) * 14 + (i >= n - 5 ? 32 : 0));
+      const vfBars = makeBars(dates, vfCurve, 320000, n - 5, 6.2);
+
+      // 2. VCP Demo Bars (uptrend then 3 tightening contractions)
+      const vcpCurve = Array.from({ length: n }, (_, i) => {
+        if (i < 85) return 700 + i * 5.2 + Math.sin(i / 5) * 15;
+        if (i < 105) return 1140 - Math.sin(((i - 85) / 20) * Math.PI) * 185;
+        if (i < 124) return 1145 - Math.sin(((i - 105) / 19) * Math.PI) * 95;
+        return 1152 - Math.sin(((i - 124) / 15) * Math.PI) * 42;
+      });
+      const vcpBars = makeBars(dates, vcpCurve, 180000);
+      for (let i = 122; i < n; i++) vcpBars[i][5] = Math.round(vcpBars[i][5] * 0.48);
+
+      // 3. HTF Demo Bars (115% flagpole then tight 14% flag)
+      const htfCurve = Array.from({ length: n }, (_, i) => {
+        if (i < 72) return 260 + Math.sin(i / 7) * 8;
+        if (i < 115) return 265 + ((i - 72) / 43) * 320;
+        return 585 - Math.sin(((i - 115) / 24) * Math.PI) * 76 + (i > 134 ? 22 : 0);
+      });
+      const htfBars = makeBars(dates, htfCurve, 410000);
+      for (let i = 116; i < n; i++) htfBars[i][5] = Math.round(htfBars[i][5] * 0.44);
+
+      // 4. EP Demo Bars (flat neglected base then explosive 15% gap/surge 2 days ago)
+      const epCurve = Array.from({ length: n }, (_, i) => {
+        if (i < n - 3) return 810 + Math.sin(i / 8) * 22;
+        return 948 + (i - (n - 3)) * 12;
+      });
+      const epBars = makeBars(dates, epCurve, 210000, n - 3, 7.4);
+
+      // 5. HR Demo Bars (3 clear touches at ₹1420 ceiling with ascending lows)
+      const hrCurve = Array.from({ length: n }, (_, i) => {
+        if (i < 55) return 1180 + i * 4.3;
+        if (i < 82) return 1420 - Math.sin(((i - 55) / 27) * Math.PI) * 145;
+        if (i < 112) return 1422 - Math.sin(((i - 82) / 30) * Math.PI) * 98;
+        if (i < 135) return 1418 - Math.sin(((i - 112) / 23) * Math.PI) * 58;
+        return 1415 + (i - 135) * 8;
+      });
+      const hrBars = makeBars(dates, hrCurve, 250000, n - 1, 2.3);
+
+      hydratePayload({
+        updated_at: "Demo Mode · Sample NSE Data",
+        scanned_count: 2048,
+        bars_map: {
+          "BEL": vfBars,
+          "TRENT": vcpBars,
+          "ZENTEC": htfBars,
+          "KAYNES": epBars,
+          "SOLARINDS": hrBars
+        },
+        results: [{
+          symbol: "BEL", name: "Bharat Electronics Limited", tier: "HVE",
+          event_date: dates[n - 5], days_ago: 4, candle: "GREEN", day_chg_pct: 6.45,
+          event_close: vfBars[n - 5][4], ltp: vfBars[n - 1][4], dist_pct: 2.15,
+          vol_mult: 6.2, turnover_cr: 148.5, history_yrs: 18.4, rs_rating: 94
+        }],
+        vcp_results: [{
+          symbol: "TRENT", name: "Trent Limited", status: "PIVOT_READY", textbook: true,
+          ltp: vcpBars[n - 1][4], day_chg_pct: 1.42, pivot: 1162.0, dist_pivot_pct: -1.1,
+          base_weeks: 10.8, base_start: dates[85], t_count: 3, final_depth: 3.8,
+          contractions: [
+            { p_date: dates[85], t_date: dates[95], p_price: 1142, t_price: 955, depth: 16.4, days: 10 },
+            { p_date: dates[105], t_date: dates[114], p_price: 1148, t_price: 1050, depth: 8.5, days: 9 },
+            { p_date: dates[124], t_date: dates[131], p_price: 1154, t_price: 1110, depth: 3.8, days: 7 }
+          ],
+          vol_dry_ratio: 0.48, prior_uptrend_pct: 64.2, from_52w_high_pct: -1.4,
+          sma200_up_months: 5, rs_rating: 96,
+          sma50: calcSMA(vcpBars, 50), sma150: calcSMA(vcpBars, 110), sma200: calcSMA(vcpBars, 130)
+        }],
+        htf_results: [{
+          symbol: "ZENTEC", name: "Zen Technologies Limited", status: "PIVOT_READY", textbook: true,
+          ltp: htfBars[n - 1][4], day_chg_pct: 2.35, pivot: 592.0, dist_pivot_pct: -1.8,
+          pole_gain_pct: 121.5, pole_days: 43, pole_start: dates[72], pole_low: 262.0,
+          flag_start: dates[115], flag_days: 24, flag_weeks: 4.8, flag_depth_pct: 13.4,
+          flag_low: 508.0, vol_contraction_ratio: 0.44, today_vol_ratio: 0.72,
+          avg_turnover_cr: 68.4, rs_rating: 99
+        }],
+        ep_results: [{
+          symbol: "KAYNES", name: "Kaynes Technology India Limited", status: "FRESH_EP", ep_type: "NEGLECTED",
+          ltp: epBars[n - 1][4], day_chg_pct: 1.85, ep_date: dates[n - 3], days_ago: 2,
+          ep_gain_pct: 15.8, ep_gap_pct: 6.4, ep_vol_mult: 7.4,
+          ep_high: epBars[n - 3][2], ep_low: epBars[n - 3][3], ep_close: epBars[n - 3][4],
+          dist_ep_close_pct: 2.5, ep_turnover_cr: 182.0, prior_3m_pct: 3.4,
+          close_range_pos: 91, rs_rating: 92
+        }],
+        hr_results: [{
+          symbol: "SOLARINDS", name: "Solar Industries India Limited", status: "BREAKOUT",
+          ltp: hrBars[n - 1][4], day_chg_pct: 3.12, resistance: 1422.0, dist_res_pct: 1.75,
+          touches: 3, touch_dates: [dates[55], dates[82], dates[112]], touch_prices: [1420, 1422, 1418],
+          span_days: 84, span_weeks: 16.8, higher_lows: true, today_vol_ratio: 2.3,
+          avg_turnover_cr: 94.2, rs_rating: 91
+        }]
+      });
+    }
+
+    // --- EVENT WIRING ---
     document.querySelectorAll("#modeSwitch .mode-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         document.querySelectorAll("#modeSwitch .mode-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         activeMode = btn.dataset.mode;
-        document.getElementById("vfBar").classList.toggle("hidden", activeMode !== "VF");
-        document.getElementById("vcpBar").classList.toggle("hidden", activeMode !== "VCP");
+        ["VF", "VCP", "HTF", "EP", "HR"].forEach(m => {
+          document.getElementById(m.toLowerCase() + "Bar").classList.toggle("hidden", activeMode !== m);
+        });
         render(true);
       });
     });
 
-    document.querySelectorAll("#vfTierTabs .seg-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll("#vfTierTabs .seg-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        vfTier = btn.dataset.tier;
-        render(true);
+    function wireSegmented(containerId, attr, setter) {
+      document.querySelectorAll(`#${containerId} .seg-btn`).forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(`#${containerId} .seg-btn`).forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          setter(btn.dataset[attr]);
+          render(true);
+        });
       });
-    });
+    }
 
-    document.querySelectorAll("#vcpStatusTabs .seg-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll("#vcpStatusTabs .seg-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        vcpStatus = btn.dataset.status;
-        render(true);
-      });
-    });
+    wireSegmented("vfTierTabs", "tier", v => vfTier = v);
+    wireSegmented("vcpStatusTabs", "status", v => vcpStatus = v);
+    wireSegmented("htfStatusTabs", "status", v => htfStatus = v);
+    wireSegmented("epStatusTabs", "status", v => epStatus = v);
+    wireSegmented("hrStatusTabs", "status", v => hrStatus = v);
 
     [
       "vfSearch", "vfRsFilter", "vfCandleFilter", "vfDaysFilter", "vfTurnoverFilter", "vfSortFilter",
-      "vcpSearch", "vcpRsFilter", "vcpTFilter", "vcpTightFilter", "vcpSortFilter"
+      "vcpSearch", "vcpRsFilter", "vcpTFilter", "vcpTightFilter", "vcpDryFilter", "vcpSortFilter",
+      "htfSearch", "htfPoleFilter", "htfDepthFilter", "htfSortFilter",
+      "epSearch", "epGainFilter", "epVolFilter", "epDaysFilter", "epSortFilter",
+      "hrSearch", "hrTouchFilter", "hrRsFilter", "hrSortFilter"
     ].forEach(id => {
       document.getElementById(id).addEventListener("input", () => render(true));
       document.getElementById(id).addEventListener("change", () => render(true));
@@ -1343,21 +2017,20 @@
       resizeTimer = setTimeout(redrawAllCharts, 140);
     });
 
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => redrawAllCharts());
+    }
+
     async function init() {
       try {
         const res = await fetch("./data.json?t=" + Date.now());
         if (!res.ok) throw new Error("No data.json");
         const data = await res.json();
-        vfRows = data.results || [];
-        vcpRows = data.vcp_results || [];
-        document.getElementById("m-vf").textContent = vfRows.length;
-        document.getElementById("m-vcp").textContent = vcpRows.length;
-        document.getElementById("meta").textContent =
-          `${data.updated_at} · ${data.scanned_count} NSE`;
-        render(true);
+        hydratePayload(data);
       } catch (e) {
-        document.getElementById("grid").innerHTML =
-          `<div class="empty">No scan data yet. Run the GitHub Action workflow once to generate data.json.</div>`;
+        dataLoaded = false;
+        document.getElementById("meta").textContent = "Preview Mode";
+        render(true);
       }
     }
 

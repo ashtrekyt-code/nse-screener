@@ -14,6 +14,7 @@ QUARTER_DAYS = 63          # ~1 quarter of trading days
 YEAR_DAYS = 252            # ~52 weeks of trading days
 MIN_HISTORY_DAYS = 65      # Skip brand-new listings without 1 full quarter
 MIN_TURNOVER_CR = 1.0      # Minimum turnover (₹ Crores) on the footprint day
+CHART_DAYS = 160           # ~7.5 months of daily candles attached to each match
 BATCH_SIZE = 50            # Tickers per yfinance batch request
 SLEEP_BETWEEN_BATCHES = 1.5
 # -----------------------------------------------
@@ -29,7 +30,6 @@ HEADERS = {
 
 def fetch_nse_symbols() -> list[str]:
     """Fetch NSE EQ symbols from local symbols.csv, NSE EQUITY_L.csv, or Nifty 500."""
-    # 1. Local override/fallback file (most reliable if you upload EQUITY_L.csv once)
     if os.path.exists("symbols.csv"):
         df = pd.read_csv("symbols.csv")
         df.columns = df.columns.str.strip().str.upper()
@@ -38,7 +38,6 @@ def fetch_nse_symbols() -> list[str]:
         col = "SYMBOL" if "SYMBOL" in df.columns else df.columns[0]
         return sorted(df[col].dropna().astype(str).str.strip().unique().tolist())
 
-    # 2. Live fetch from NSE Archives
     urls = [
         "https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv",
         "https://nsearchives.nseindia.com/content/indices/ind_nifty500list.csv",
@@ -59,12 +58,12 @@ def fetch_nse_symbols() -> list[str]:
             print(f"Could not fetch {url}: {exc}")
 
     raise RuntimeError(
-        "Failed to fetch NSE symbol list. Download EQUITY_L.csv from NSE and save it as symbols.csv in the repo root."
+        "Failed to fetch NSE symbol list. Upload EQUITY_L.csv as symbols.csv in the repo root."
     )
 
 
 def analyze_stock(symbol: str, df: pd.DataFrame) -> dict | None:
-    df = df.dropna(subset=["Open", "Close", "Volume"])
+    df = df.dropna(subset=["Open", "High", "Low", "Close", "Volume"])
     df = df[df["Volume"] > 0]
     df = df[~df.index.duplicated(keep="last")].sort_index()
 
@@ -79,7 +78,6 @@ def analyze_stock(symbol: str, df: pd.DataFrame) -> dict | None:
     max_52w = float(df.tail(YEAR_DAYS)["Volume"].max())
     max_qtr = float(df.tail(QUARTER_DAYS)["Volume"].max())
 
-    # Classify highest footprint tier achieved
     is_hve = peak_vol >= max_ever
     is_hv52w = len(df) >= YEAR_DAYS and peak_vol >= max_52w
     is_hvq = peak_vol >= max_qtr
@@ -110,6 +108,18 @@ def analyze_stock(symbol: str, df: pd.DataFrame) -> dict | None:
     days_ago = int(len(df) - 1 - peak_pos)
     history_yrs = round(len(df) / 252.0, 1)
 
+    # Compact OHLCV bars for embedded chart: [date, open, high, low, close, volume]
+    chart_df = df.tail(CHART_DAYS)
+    bars = []
+    for idx, row in chart_df.iterrows():
+        o = round(float(row["Open"]), 2)
+        h = round(float(row["High"]), 2)
+        l = round(float(row["Low"]), 2)
+        c = round(float(row["Close"]), 2)
+        h = max(o, h, c)
+        l = min(o, l, c)
+        bars.append([idx.strftime("%Y-%m-%d"), o, h, l, c, int(row["Volume"])])
+
     return {
         "symbol": symbol,
         "tier": tier,
@@ -124,6 +134,7 @@ def analyze_stock(symbol: str, df: pd.DataFrame) -> dict | None:
         "vol_mult": vol_multiple,
         "turnover_cr": round(turnover_cr, 2),
         "history_yrs": history_yrs,
+        "bars": bars,
     }
 
 

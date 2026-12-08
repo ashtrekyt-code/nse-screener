@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NSE Volume Footprint Screener (21D)</title>
+  <script src="https://unpkg.com/lightweight-charts@5.3.0/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root {
       --bg: #0b0e14; --card: #121722; --border: #222a3a;
@@ -14,28 +15,59 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
-      background: var(--bg); color: var(--text); padding: 24px; line-height: 1.4;
+      background: var(--bg); color: var(--text); padding: 20px; line-height: 1.4;
     }
-    .container { max-width: 1320px; margin: 0 auto; }
-    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 20px; }
-    h1 { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.02em; }
-    .meta { font-size: 0.85rem; color: var(--muted); }
+    .container { max-width: 1360px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 16px; }
+    h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
+    .meta { font-size: 0.84rem; color: var(--muted); }
 
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
-    .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
-    .stat-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-    .stat-val { font-size: 1.5rem; font-weight: 700; margin-top: 4px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-val { font-size: 1.4rem; font-weight: 700; margin-top: 2px; }
+
+    /* Chart Panel */
+    .chart-panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      margin-bottom: 16px; overflow: hidden;
+    }
+    .chart-header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); background: #0f141e;
+    }
+    .chart-title-wrap { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .chart-symbol { font-size: 1.15rem; font-weight: 700; }
+    .chart-sub { font-size: 0.82rem; color: var(--muted); }
+    .chart-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .btn {
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      padding: 6px 10px; border-radius: 6px; font-size: 0.8rem; cursor: pointer;
+      text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .btn:hover { background: #1f2937; border-color: #4b5563; }
+    .chart-wrap { position: relative; width: 100%; height: 420px; background: #0f141e; }
+    #chart-box { width: 100%; height: 100%; }
+    .chart-legend {
+      position: absolute; top: 10px; left: 14px; z-index: 5; pointer-events: none;
+      font-size: 0.78rem; color: #cbd5e1; background: rgba(15, 20, 30, 0.78);
+      padding: 4px 8px; border-radius: 5px; display: flex; flex-wrap: wrap; gap: 10px;
+    }
+    .chart-empty {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      color: var(--muted); font-size: 0.9rem; padding: 20px; text-align: center;
+    }
 
     .controls {
       display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
       background: var(--card); border: 1px solid var(--border);
-      padding: 12px; border-radius: 8px; margin-bottom: 16px;
+      padding: 12px; border-radius: 8px; margin-bottom: 14px;
     }
     input, select {
       background: var(--bg); color: var(--text); border: 1px solid var(--border);
-      border-radius: 6px; padding: 8px 10px; font-size: 0.85rem;
+      border-radius: 6px; padding: 8px 10px; font-size: 0.84rem;
     }
-    input[type="search"] { flex: 1; min-width: 180px; }
+    input[type="search"] { flex: 1; min-width: 170px; }
     .pills { display: flex; gap: 6px; flex-wrap: wrap; }
     .pill {
       background: var(--bg); color: var(--muted); border: 1px solid var(--border);
@@ -43,28 +75,38 @@
     }
     .pill.active { background: #1f2937; color: #fff; border-color: #60a5fa; }
 
-    .table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 8px; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
-    th, td { padding: 11px 12px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    .table-wrap { overflow-x: auto; max-height: 520px; overflow-y: auto; background: var(--card); border: 1px solid var(--border); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
     th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
     th {
-      color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase;
+      position: sticky; top: 0; z-index: 2;
+      color: var(--muted); font-weight: 600; font-size: 0.74rem; text-transform: uppercase;
       letter-spacing: 0.04em; cursor: pointer; user-select: none; background: #0f141e;
     }
     th:hover { color: var(--text); }
-    tr:hover td { background: rgba(255,255,255,0.03); }
+    tbody tr { cursor: pointer; }
+    tbody tr:hover td { background: rgba(255,255,255,0.04); }
+    tbody tr.selected td { background: rgba(59,130,246,0.16); }
+    tbody tr.selected td:first-child { box-shadow: inset 3px 0 0 #60a5fa; }
 
-    .badge { padding: 3px 8px; border-radius: 4px; font-size: 0.74rem; font-weight: 700; display: inline-block; }
-    .HVE { background: rgba(168,85,247,0.18); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.4); }
-    .HV52W { background: rgba(59,130,246,0.18); color: #93c5fd; border: 1px solid rgba(59,130,246,0.4); }
-    .HVQ { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.4); }
+    .badge { padding: 3px 8px; border-radius: 4px; font-size: 0.73rem; font-weight: 700; display: inline-block; }
+    .HVE { background: rgba(168,85,247,0.18); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.45); }
+    .HV52W { background: rgba(59,130,246,0.18); color: #93c5fd; border: 1px solid rgba(59,130,246,0.45); }
+    .HVQ { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.45); }
     .pos { color: var(--green); } .neg { color: var(--red); }
     .links a {
-      color: #60a5fa; text-decoration: none; font-size: 0.78rem; margin-left: 6px;
+      color: #60a5fa; text-decoration: none; font-size: 0.76rem; margin-left: 4px;
       padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px;
     }
     .links a:hover { background: #1f2937; }
-    .empty { text-align: center; padding: 40px; color: var(--muted); }
+    .empty { text-align: center; padding: 36px; color: var(--muted); }
+    .hint { font-size: 0.75rem; color: var(--muted); margin-top: 8px; text-align: right; }
+
+    @media (max-width: 720px) {
+      body { padding: 12px; }
+      .chart-wrap { height: 320px; }
+    }
   </style>
 </head>
 <body>
@@ -80,6 +122,28 @@
       <div class="stat-card"><div class="stat-label" style="color:#93c5fd">HV52W (Yearly)</div><div class="stat-val" id="s-hv52">-</div></div>
       <div class="stat-card"><div class="stat-label" style="color:#fcd34d">HVQ (Quarterly)</div><div class="stat-val" id="s-hvq">-</div></div>
     </div>
+
+    <!-- Attached Interactive Chart -->
+    <section class="chart-panel" id="chartPanel">
+      <div class="chart-header">
+        <div class="chart-title-wrap">
+          <span class="chart-symbol" id="c-symbol">Select a stock</span>
+          <span id="c-badge"></span>
+          <span class="chart-sub" id="c-sub">Click any row below or use ↑ / ↓ keys</span>
+        </div>
+        <div class="chart-actions">
+          <button class="btn" id="prevBtn" title="Previous stock (Up Arrow)">↑ Prev</button>
+          <button class="btn" id="nextBtn" title="Next stock (Down Arrow)">↓ Next</button>
+          <a class="btn" id="c-tv" href="#" target="_blank" style="display:none">TradingView ↗</a>
+          <a class="btn" id="c-scr" href="#" target="_blank" style="display:none">Screener ↗</a>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <div class="chart-legend" id="chart-legend"></div>
+        <div id="chart-box"></div>
+        <div class="chart-empty" id="chart-empty">Loading chart...</div>
+      </div>
+    </section>
 
     <div class="controls">
       <div class="pills" id="tierPills">
@@ -121,19 +185,215 @@
             <th data-key="ltp">LTP (₹)</th>
             <th data-key="dist_pct">vs Event Close</th>
             <th data-key="history_yrs">Data Yrs</th>
-            <th>Charts</th>
+            <th>Links</th>
           </tr>
         </thead>
         <tbody id="tbody"></tbody>
       </table>
     </div>
+    <div class="hint">Tip: Click any row to load its chart, then press ↑ / ↓ arrow keys to flip through stocks. Blue line = 20 EMA. Highlighted volume bar = Footprint day.</div>
   </div>
 
   <script>
     let allRows = [];
+    let filteredRows = [];
+    let selectedSymbol = null;
     let currentTier = "ALL";
     let sortKey = "days_ago";
     let sortAsc = true;
+
+    let chart = null;
+    let candleSeries = null;
+    let emaSeries = null;
+    let volumeSeries = null;
+    let markersPlugin = null;
+
+    const TIER_COLORS = { HVE: "#a855f7", HV52W: "#3b82f6", HVQ: "#f59e0b" };
+
+    function fmtVol(v) {
+      if (v >= 1e7) return (v / 1e7).toFixed(2) + " Cr";
+      if (v >= 1e5) return (v / 1e5).toFixed(2) + " L";
+      if (v >= 1e3) return (v / 1e3).toFixed(1) + " K";
+      return String(v);
+    }
+
+    function calcEMA(bars, period = 20) {
+      if (!bars || bars.length < period) return [];
+      const k = 2 / (period + 1);
+      let ema = bars.slice(0, period).reduce((s, b) => s + b[4], 0) / period;
+      const out = [{ time: bars[period - 1][0], value: Number(ema.toFixed(2)) }];
+      for (let i = period; i < bars.length; i++) {
+        ema = bars[i][4] * k + ema * (1 - k);
+        out.push({ time: bars[i][0], value: Number(ema.toFixed(2)) });
+      }
+      return out;
+    }
+
+    function initChart() {
+      const box = document.getElementById("chart-box");
+      chart = LightweightCharts.createChart(box, {
+        width: box.clientWidth,
+        height: box.clientHeight,
+        layout: {
+          background: { type: "solid", color: "#0f141e" },
+          textColor: "#9ca3af",
+          fontSize: 12,
+        },
+        grid: {
+          vertLines: { color: "#1c2333" },
+          horzLines: { color: "#1c2333" },
+        },
+        crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+        rightPriceScale: { borderColor: "#222a3a" },
+        timeScale: { borderColor: "#222a3a", timeVisible: false },
+      });
+
+      candleSeries = chart.addSeries(LightweightCharts.CandlestickSeries, {
+        upColor: "#22c55e",
+        downColor: "#ef4444",
+        borderVisible: false,
+        wickUpColor: "#22c55e",
+        wickDownColor: "#ef4444",
+      });
+      candleSeries.priceScale().applyOptions({
+        scaleMargins: { top: 0.1, bottom: 0.28 },
+      });
+
+      emaSeries = chart.addSeries(LightweightCharts.LineSeries, {
+        color: "#38bdf8",
+        lineWidth: 1.5,
+        priceLineVisible: false,
+        lastValueVisible: false,
+      });
+
+      volumeSeries = chart.addSeries(LightweightCharts.HistogramSeries, {
+        priceFormat: { type: "volume" },
+        priceScaleId: "",
+      });
+      volumeSeries.priceScale().applyOptions({
+        scaleMargins: { top: 0.76, bottom: 0 },
+      });
+
+      markersPlugin = LightweightCharts.createSeriesMarkers(candleSeries, []);
+
+      chart.subscribeCrosshairMove(param => {
+        const legend = document.getElementById("chart-legend");
+        if (!param.time) return;
+        const c = param.seriesData.get(candleSeries);
+        const v = param.seriesData.get(volumeSeries);
+        if (!c) return;
+        const chg = c.open ? (((c.close - c.open) / c.open) * 100).toFixed(2) : "0.00";
+        const cls = c.close >= c.open ? "pos" : "neg";
+        legend.innerHTML =
+          `<span><strong>${param.time}</strong></span>` +
+          `<span>O: ${c.open}</span><span>H: ${c.high}</span><span>L: ${c.low}</span>` +
+          `<span class="${cls}">C: ${c.close} (${chg >= 0 ? "+" : ""}${chg}%)</span>` +
+          (v ? `<span>Vol: <strong>${fmtVol(v.value)}</strong></span>` : "");
+      });
+
+      new ResizeObserver(() => {
+        if (chart && box.clientWidth > 0) {
+          chart.applyOptions({ width: box.clientWidth, height: box.clientHeight });
+        }
+      }).observe(box);
+    }
+
+    function showChart(row) {
+      const emptyEl = document.getElementById("chart-empty");
+      const legend = document.getElementById("chart-legend");
+      if (!row) {
+        selectedSymbol = null;
+        document.getElementById("c-symbol").textContent = "No stock selected";
+        document.getElementById("c-badge").innerHTML = "";
+        document.getElementById("c-sub").textContent = "";
+        document.getElementById("c-tv").style.display = "none";
+        document.getElementById("c-scr").style.display = "none";
+        legend.innerHTML = "";
+        emptyEl.style.display = "flex";
+        emptyEl.textContent = "No stocks match your current filters.";
+        return;
+      }
+
+      selectedSymbol = row.symbol;
+      document.getElementById("c-symbol").textContent = row.symbol;
+      document.getElementById("c-badge").innerHTML = `<span class="badge ${row.tier}">${row.tier}</span>`;
+      document.getElementById("c-sub").textContent =
+        `Footprint: ${row.event_date} (${row.vol_mult}x 50D vol · ₹${row.turnover_cr} Cr) · LTP ₹${row.ltp}`;
+
+      const tv = document.getElementById("c-tv");
+      const scr = document.getElementById("c-scr");
+      tv.href = `https://www.tradingview.com/chart/?symbol=NSE%3A${encodeURIComponent(row.symbol)}`;
+      scr.href = `https://www.screener.in/company/${encodeURIComponent(row.symbol)}/consolidated/`;
+      tv.style.display = "inline-flex";
+      scr.style.display = "inline-flex";
+
+      if (!row.bars || !row.bars.length) {
+        emptyEl.style.display = "flex";
+        emptyEl.textContent = "Chart candles not in data.json yet. Run the GitHub Action workflow once after updating scan.py.";
+        legend.innerHTML = "";
+        return;
+      }
+
+      emptyEl.style.display = "none";
+      if (!chart) initChart();
+
+      const tierColor = TIER_COLORS[row.tier] || "#a855f7";
+      const candles = row.bars.map(b => ({
+        time: b[0], open: b[1], high: b[2], low: b[3], close: b[4],
+      }));
+      const volumes = row.bars.map(b => {
+        const isEvent = b[0] === row.event_date;
+        const isUp = b[4] >= b[1];
+        return {
+          time: b[0],
+          value: b[5],
+          color: isEvent ? tierColor : (isUp ? "rgba(34,197,94,0.42)" : "rgba(239,68,68,0.42)"),
+        };
+      });
+
+      candleSeries.setData(candles);
+      emaSeries.setData(calcEMA(row.bars, 20));
+      volumeSeries.setData(volumes);
+
+      const hasEventDate = candles.some(c => c.time === row.event_date);
+      markersPlugin.setMarkers(
+        hasEventDate
+          ? [{
+              time: row.event_date,
+              position: "aboveBar",
+              color: tierColor,
+              shape: "arrowDown",
+              text: `${row.tier} ${row.vol_mult}x`,
+            }]
+          : []
+      );
+
+      const last = row.bars[row.bars.length - 1];
+      legend.innerHTML =
+        `<span><strong>${last[0]}</strong></span>` +
+        `<span>O: ${last[1]}</span><span>H: ${last[2]}</span><span>L: ${last[3]}</span>` +
+        `<span>C: ${last[4]}</span><span>Vol: <strong>${fmtVol(last[5])}</strong></span>` +
+        `<span style="color:#38bdf8">— 20 EMA</span>`;
+
+      chart.timeScale().fitContent();
+      highlightSelectedRow();
+    }
+
+    function highlightSelectedRow() {
+      document.querySelectorAll("#tbody tr").forEach(tr => {
+        const match = tr.dataset.symbol === selectedSymbol;
+        tr.classList.toggle("selected", match);
+      });
+    }
+
+    function stepSelection(delta) {
+      if (!filteredRows.length) return;
+      const idx = filteredRows.findIndex(r => r.symbol === selectedSymbol);
+      const nextIdx = idx === -1 ? 0 : Math.max(0, Math.min(filteredRows.length - 1, idx + delta));
+      showChart(filteredRows[nextIdx]);
+      const activeTr = document.querySelector(`#tbody tr[data-symbol="${CSS.escape(filteredRows[nextIdx].symbol)}"]`);
+      if (activeTr) activeTr.scrollIntoView({ block: "nearest" });
+    }
 
     async function init() {
       try {
@@ -147,6 +407,7 @@
       } catch (e) {
         document.getElementById("tbody").innerHTML =
           `<tr><td colspan="11" class="empty">No scan data yet. Run the GitHub Action workflow once to generate data.json.</td></tr>`;
+        document.getElementById("chart-empty").textContent = "No scan data yet.";
       }
     }
 
@@ -156,7 +417,7 @@
       const maxDays = Number(document.getElementById("daysFilter").value);
       const minTurn = Number(document.getElementById("turnoverFilter").value);
 
-      let rows = allRows.filter(r =>
+      filteredRows = allRows.filter(r =>
         (currentTier === "ALL" || r.tier === currentTier) &&
         (!q || r.symbol.includes(q)) &&
         (candle === "ALL" || r.candle === candle) &&
@@ -164,25 +425,26 @@
         r.turnover_cr >= minTurn
       );
 
-      document.getElementById("s-total").textContent = rows.length;
-      document.getElementById("s-hve").textContent = rows.filter(r => r.tier === "HVE").length;
-      document.getElementById("s-hv52").textContent = rows.filter(r => r.tier === "HV52W").length;
-      document.getElementById("s-hvq").textContent = rows.filter(r => r.tier === "HVQ").length;
+      document.getElementById("s-total").textContent = filteredRows.length;
+      document.getElementById("s-hve").textContent = filteredRows.filter(r => r.tier === "HVE").length;
+      document.getElementById("s-hv52").textContent = filteredRows.filter(r => r.tier === "HV52W").length;
+      document.getElementById("s-hvq").textContent = filteredRows.filter(r => r.tier === "HVQ").length;
 
-      rows.sort((a, b) => {
+      filteredRows.sort((a, b) => {
         const v1 = a[sortKey], v2 = b[sortKey];
         if (typeof v1 === "string") return sortAsc ? v1.localeCompare(v2) : v2.localeCompare(v1);
         return sortAsc ? v1 - v2 : v2 - v1;
       });
 
       const tbody = document.getElementById("tbody");
-      if (!rows.length) {
+      if (!filteredRows.length) {
         tbody.innerHTML = `<tr><td colspan="11" class="empty">No stocks match your current filters.</td></tr>`;
+        showChart(null);
         return;
       }
 
-      tbody.innerHTML = rows.map(r => `
-        <tr>
+      tbody.innerHTML = filteredRows.map(r => `
+        <tr data-symbol="${r.symbol}">
           <td><strong>${r.symbol}</strong></td>
           <td><span class="badge ${r.tier}">${r.tier}</span></td>
           <td>${r.event_date}</td>
@@ -193,12 +455,19 @@
           <td>${r.ltp.toLocaleString("en-IN")}</td>
           <td class="${r.dist_pct >= 0 ? "pos" : "neg"}">${r.dist_pct > 0 ? "+" : ""}${r.dist_pct}%</td>
           <td>${r.history_yrs}y</td>
-          <td class="links">
+          <td class="links" onclick="event.stopPropagation()">
             <a href="https://www.tradingview.com/chart/?symbol=NSE%3A${encodeURIComponent(r.symbol)}" target="_blank">TV</a>
             <a href="https://www.screener.in/company/${encodeURIComponent(r.symbol)}/consolidated/" target="_blank">SCR</a>
           </td>
         </tr>
       `).join("");
+
+      tbody.querySelectorAll("tr").forEach((tr, idx) => {
+        tr.addEventListener("click", () => showChart(filteredRows[idx]));
+      });
+
+      const existing = filteredRows.find(r => r.symbol === selectedSymbol);
+      showChart(existing || filteredRows[0]);
     }
 
     document.querySelectorAll("#tierPills .pill").forEach(btn => {
@@ -222,6 +491,16 @@
         else { sortKey = key; sortAsc = key === "symbol" || key === "days_ago"; }
         render();
       });
+    });
+
+    document.getElementById("prevBtn").addEventListener("click", () => stepSelection(-1));
+    document.getElementById("nextBtn").addEventListener("click", () => stepSelection(1));
+
+    document.addEventListener("keydown", e => {
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "SELECT") return;
+      if (e.key === "ArrowDown") { e.preventDefault(); stepSelection(1); }
+      if (e.key === "ArrowUp") { e.preventDefault(); stepSelection(-1); }
     });
 
     init();

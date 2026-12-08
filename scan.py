@@ -28,15 +28,32 @@ HEADERS = {
 }
 
 
-def fetch_nse_symbols() -> list[str]:
-    """Fetch NSE EQ symbols from local symbols.csv, NSE EQUITY_L.csv, or Nifty 500."""
+def parse_symbol_df(df: pd.DataFrame) -> dict[str, str]:
+    df.columns = df.columns.str.strip().str.upper()
+    if "SERIES" in df.columns:
+        df = df[df["SERIES"].astype(str).str.strip() == "EQ"]
+    sym_col = "SYMBOL" if "SYMBOL" in df.columns else df.columns[0]
+    name_col = None
+    for candidate in ("NAME OF COMPANY", "COMPANY NAME", "NAME"):
+        if candidate in df.columns:
+            name_col = candidate
+            break
+
+    mapping: dict[str, str] = {}
+    for _, row in df.iterrows():
+        sym = str(row[sym_col]).strip()
+        if not sym or sym.lower() == "nan":
+            continue
+        name = str(row[name_col]).strip() if name_col and pd.notna(row[name_col]) else ""
+        mapping[sym] = name
+    return dict(sorted(mapping.items()))
+
+
+def fetch_nse_symbols() -> dict[str, str]:
+    """Return {SYMBOL: Company Name} from symbols.csv, NSE EQUITY_L.csv, or Nifty 500."""
     if os.path.exists("symbols.csv"):
         df = pd.read_csv("symbols.csv")
-        df.columns = df.columns.str.strip().str.upper()
-        if "SERIES" in df.columns:
-            df = df[df["SERIES"].astype(str).str.strip() == "EQ"]
-        col = "SYMBOL" if "SYMBOL" in df.columns else df.columns[0]
-        return sorted(df[col].dropna().astype(str).str.strip().unique().tolist())
+        return parse_symbol_df(df)
 
     urls = [
         "https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv",
@@ -47,13 +64,10 @@ def fetch_nse_symbols() -> list[str]:
             resp = requests.get(url, headers=HEADERS, timeout=20)
             if resp.status_code == 200 and len(resp.text) > 1000:
                 df = pd.read_csv(io.StringIO(resp.text))
-                df.columns = df.columns.str.strip().str.upper()
-                if "SERIES" in df.columns:
-                    df = df[df["SERIES"].astype(str).str.strip() == "EQ"]
-                if "SYMBOL" in df.columns:
-                    syms = sorted(df["SYMBOL"].dropna().astype(str).str.strip().unique().tolist())
-                    print(f"Loaded {len(syms)} symbols from {url}")
-                    return syms
+                mapping = parse_symbol_df(df)
+                if mapping:
+                    print(f"Loaded {len(mapping)} symbols from {url}")
+                    return mapping
         except Exception as exc:
             print(f"Could not fetch {url}: {exc}")
 
@@ -62,11 +76,32 @@ def fetch_nse_symbols() -> list[str]:
     )
 
 
-def analyze_stock(symbol: str, df: pd.DataFrame) -> dict | None:
-    df = df.dropna(subset=["Open", "High", "Low", "Close", "Volume"])
-    df = df[df["Volume"] > 0]
-    df = df[~df.index.duplicated(keep="last")].sort_index()
+def compute_rs_raw(df: pd.DataFrame) -> float | None:
+    """Weighted multi-quarter performance score (40% 3M, 20% 6M, 20% 9M, 20% 12M)."""
+    closes = df["Close"].dropna()
+    n = len(closes)
+    if n < QUARTER_DAYS:
+        return None
+    latest = float(closes.iloc[-1])
+    if latest <= 0:
+        return None
 
+    lookbacks = [(63, 0.40), (126, 0.20), (189, 0.20), (252, 0.20)]
+    weighted_sum = 0.0
+    weight_total = 0.0
+    for days, weight in lookbacks:
+        if n > days:
+            past = float(closes.iloc[-1 - days])
+            if past > 0:
+                weighted_sum += ((latest / past) - 1.0) * weight
+                weight_total += weight
+
+    if weight_total == 0:
+        return None
+    return weighted_sum / weight_total
+
+
+def analyze_stock(symbol: str, company_name: str, df: pd.DataFrame) -> dict | None:
     if len(df) < MIN_HISTORY_DAYS:
         return None
 
@@ -122,6 +157,7 @@ def analyze_stock(symbol: str, df: pd.DataFrame) -> dict | None:
 
     return {
         "symbol": symbol,
+        "name": company_name,
         "tier": tier,
         "event_date": peak_idx.strftime("%Y-%m-%d"),
         "days_ago": days_ago,
@@ -139,8 +175,10 @@ def analyze_stock(symbol: str, df: pd.DataFrame) -> dict | None:
 
 
 def main():
-    symbols = fetch_nse_symbols()
+    symbol_map = fetch_nse_symbols()
+    symbols = list(symbol_map.keys())
     results = []
+    rs_scores: dict[str, float] = {}
 
     for i in range(0, len(symbols), BATCH_SIZE):
         batch = symbols[i : i + BATCH_SIZE]
@@ -174,7 +212,19 @@ def main():
                     df_sym = data[yft]
                 else:
                     df_sym = data
-                match = analyze_stock(sym, df_sym)
+
+                df_sym = df_sym.dropna(subset=["Open", "High", "Low", "Close", "Volume"])
+                df_sym = df_sym[df_sym["Volume"] > 0]
+                df_sym = df_sym[~df_sym.index.duplicated(keep="last")].sort_index()
+                if df_sym.empty:
+                    continue
+
+                # Score every valid NSE stock to compute true 1-99 RS Rating percentile
+                rs_raw = compute_rs_raw(df_sym)
+                if rs_raw is not None:
+                    rs_scores[sym] = rs_raw
+
+                match = analyze_stock(sym, symbol_map.get(sym, ""), df_sym)
                 if match:
                     results.append(match)
             except Exception:
@@ -182,13 +232,25 @@ def main():
 
         time.sleep(SLEEP_BETWEEN_BATCHES)
 
-    tier_rank = {"HVE": 0, "HV52W": 1, "HVQ": 2}
-    results.sort(key=lambda r: (tier_rank[r["tier"]], r["days_ago"], -r["turnover_cr"]))
+    # Convert raw RS scores across entire scanned NSE universe into 1..99 percentile ratings
+    rs_ratings: dict[str, int] = {}
+    if rs_scores:
+        ordered = sorted(rs_scores.keys(), key=lambda s: rs_scores[s])
+        total = len(ordered)
+        for rank, sym in enumerate(ordered):
+            pct = int(round((rank / max(1, total - 1)) * 98)) + 1
+            rs_ratings[sym] = max(1, min(99, pct))
+
+    for r in results:
+        r["rs_rating"] = rs_ratings.get(r["symbol"], 50)
+
+    results.sort(key=lambda r: (-r["rs_rating"], r["days_ago"], -r["turnover_cr"]))
 
     ist = timezone(timedelta(hours=5, minutes=30))
     payload = {
         "updated_at": datetime.now(ist).strftime("%d %b %Y, %I:%M %p IST"),
         "scanned_count": len(symbols),
+        "rs_universe_count": len(rs_scores),
         "match_count": len(results),
         "results": results,
     }
@@ -196,7 +258,7 @@ def main():
     with open("data.json", "w", encoding="utf-8") as f:
         json.dump(payload, f, separators=(",", ":"))
 
-    print(f"Done. Found {len(results)} volume footprints out of {len(symbols)} stocks.")
+    print(f"Done. Found {len(results)} footprints | Ranked RS across {len(rs_scores)} NSE stocks.")
 
 
 if __name__ == "__main__":

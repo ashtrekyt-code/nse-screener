@@ -9,6 +9,7 @@ Scans NSE EQ equities via Yahoo Finance and writes `data.json` for `index.html`:
   5. Horizontal Resistance (Multi-touch flat ceiling + higher-lows pressure)
   6. Tight Range (Daily ID/NR7, Weekly 3WT/IW, Monthly 2M/3M Tight)
   7. Top Sectors (Screener.in /market/ industry map + strength, breadth & rank history)
+  8. Burst Power (count of 5-10% / 10-19% / 19%+ close-to-close thrusts over a lookback, weighted into one score)
 """
 
 import html
@@ -55,6 +56,15 @@ HR_MIN_TOUCHES = 2
 HR_MIN_RS = 60
 
 TR_MIN_RS = 60
+
+# Burst Power (port of the TradingView "Burst Power" indicator)
+BP_MIN_POWER = 10               # keep stocks whose 3Y Burst Power (no close filter) is at least this
+BP_MAX_RESULTS = 300            # cap on rows written to data.json (keeps the file small)
+BP_MIN_AVG_TURNOVER_CR = 1.0    # 50D average turnover floor (Rs Cr)
+BP_DQ_RATIO_TOL = 0.004         # a jump within 0.4% of a split/bonus ratio looks like a bad adjustment...
+BP_DQ_MAX_VOL_MULT = 1.5        # ...unless volume surged past this multiple of the prior 20D average
+BP_DQ_GLITCH_MIN_MOVE = 15.0    # one-day spikes this large that give back >=90% next day are bad ticks
+BP_EVENT_YEARS = 5              # thrust history stored per stock; the UI lets you pick 3M/6M/1Y/3Y/5Y
 
 SECTORS_CACHE_FILE = "sectors.json"
 SECTORS_CACHE_MAX_DAYS = 30
@@ -526,6 +536,116 @@ def analyze_ep(symbol: str, name: str, df: pd.DataFrame) -> dict | None:
             "prior_3m_pct": round(prior_3m, 1), "close_range_pos": round(cr_pos, 0),
         }
     return None
+
+
+# ---------------- BURST POWER ----------------
+def _build_corp_action_ratios() -> np.ndarray:
+    """Price ratios a split / bonus / consolidation produces: bonus a:b -> (a+b)/b, splits and reverse splits -> n."""
+    r = {(a + b) / b for a in range(1, 11) for b in range(1, 11)}
+    r |= {float(n) for n in (2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 50, 100)}
+    return np.array(sorted(x for x in r if x >= 1.19 and not (1.19 <= x <= 1.215)))   # 1.2 = NSE 20% circuit, a real move
+
+
+_CORP_RATIOS = _build_corp_action_ratios()
+
+
+def _suspect_moves(df: pd.DataFrame, move: pd.Series) -> pd.Series:
+    """
+    Flag close-to-close jumps that are probably data errors rather than real thrusts:
+      1. >=19% jump landing on a split/bonus ratio (within BP_DQ_RATIO_TOL) without a volume surge
+         (a real 25% / 2x move comes with heavy volume; a bad corporate-action adjustment does not)
+      2. >=15% one-day spike that reverses >=90% of itself the next day (bad tick)
+    """
+    c = df["Close"].astype(float)
+    prev = c.shift(1)
+    ratio = c / prev
+    pos = np.searchsorted(_CORP_RATIOS, ratio.fillna(0.0).to_numpy())
+    lo = _CORP_RATIOS[np.clip(pos - 1, 0, len(_CORP_RATIOS) - 1)]
+    hi = _CORP_RATIOS[np.clip(pos, 0, len(_CORP_RATIOS) - 1)]
+    near = np.minimum(np.abs(ratio.to_numpy() / lo - 1.0), np.abs(ratio.to_numpy() / hi - 1.0)) <= BP_DQ_RATIO_TOL
+    vol = df["Volume"].astype(float)
+    vol_mult = vol / vol.shift(1).rolling(20, min_periods=5).mean()
+    ratio_bad = (move >= 19.0) & pd.Series(near, index=df.index) & ~(vol_mult >= BP_DQ_MAX_VOL_MULT)
+
+    jump = c - prev
+    giveback = (c - c.shift(-1)) / jump.where(jump > 0)
+    glitch = (move >= BP_DQ_GLITCH_MIN_MOVE) & (giveback >= 0.9)
+    return (ratio_bad | glitch.fillna(False)).fillna(False)
+
+
+def analyze_burst_power(symbol: str, name: str, df: pd.DataFrame) -> dict | None:
+    """
+    Port of the Pine "Burst Power" indicator.
+      move = close vs previous close, in %
+      bars where high == low are skipped (as in the Pine code)
+      count_5  : 5% <= move < 10%     weight 1/5
+      count_10 : 10% <= move < 19%    weight 1/2
+      count_19 : move >= 19%          weight 1/0.5
+      power    = round(c5/5 + c10/2 + c19/0.5)
+    Suspect jumps (bad split/bonus adjustment, one-day glitch) are removed first; see _suspect_moves.
+    Every >=5% thrust of the last BP_EVENT_YEARS years is stored as [yyyymmdd, move%, close-in-range%],
+    so index.html can recompute the score for any lookback / close-position filter without a re-scan.
+    The score stored here uses the 3-year lookback with no close filter (the Pine defaults).
+    """
+    if len(df) < MIN_HISTORY_DAYS:
+        return None
+    today = pd.Timestamp(datetime.now(timezone(timedelta(hours=5, minutes=30))).date())
+    cut_ev = today - pd.DateOffset(years=BP_EVENT_YEARS)
+    cut_3y = today - pd.DateOffset(years=3)
+
+    c = df["Close"].astype(float)
+    h = df["High"].astype(float)
+    l = df["Low"].astype(float)
+    prev = c.shift(1)
+    move = (c / prev - 1.0) * 100.0
+    valid = (h != l) & (prev > 0) & np.isfinite(move) & (move.abs() < 1e8)
+    valid = valid & pd.Series(df.index >= cut_ev, index=df.index)
+    if not bool(valid.any()):
+        return None
+    bad = _suspect_moves(df, move) & valid
+    dq_dropped = int(bad.sum())
+    valid = valid & ~bad
+    if not bool(valid.any()):
+        return None
+
+    cp = ((c - l) / (h - l)).clip(0.0, 1.0)
+    ev_mask = valid & (move >= 5.0)
+    if not bool(ev_mask.any()):
+        return None
+    mv, cps = move[ev_mask], cp[ev_mask]
+
+    in3 = pd.Series(mv.index >= cut_3y, index=mv.index)
+    m3 = mv[in3]
+    c5 = int(((m3 >= 5) & (m3 < 10)).sum())
+    c10 = int(((m3 >= 10) & (m3 < 19)).sum())
+    c19 = int((m3 >= 19).sum())
+    power = int(np.floor(c5 / 5.0 + c10 / 2.0 + c19 / 0.5 + 0.5))   # Pine math.round: half rounds up
+    if power < BP_MIN_POWER:
+        return None
+
+    turn_cr = float((c * df["Volume"].astype(float)).tail(50).mean()) / 1e7
+    if turn_cr < BP_MIN_AVG_TURNOVER_CR:
+        return None
+
+    v3 = valid & pd.Series(df.index >= cut_3y, index=df.index)
+    mm = move[v3]
+    mx = float(mm.max())
+    mx_date = mm[mm == mx].index[-1]
+
+    return {
+        "symbol": symbol,
+        "name": name,
+        "ltp": round(float(c.iloc[-1]), 2),
+        "day_chg_pct": latest_day_change(df),
+        "avg_turnover_cr": round(turn_cr, 2),
+        "dq": dq_dropped,
+        "bp_power": power,
+        "c5": c5, "c10": c10, "c19": c19,
+        "max_move": round(mx, 2),
+        "max_date": mx_date.strftime("%Y-%m-%d"),
+        "ev": [[int(d.strftime("%Y%m%d")), round(float(m), 3), int(round(float(p) * 100))]
+               for d, m, p in zip(mv.index, mv.to_numpy(), cps.to_numpy())],
+    }
 
 
 # ---------------- 5. HORIZONTAL RESISTANCE ----------------
@@ -1002,7 +1122,7 @@ def main():
             symbol_map.setdefault(_sym, _nm)
     symbols = list(symbol_map.keys())
 
-    vf_res, vcp_cand, htf_res, ep_res, hr_cand, tr_cand = [], [], [], [], [], []
+    vf_res, vcp_cand, htf_res, ep_res, hr_cand, tr_cand, bp_cand = [], [], [], [], [], [], []
     rs_scores: dict[str, float] = {}
     rs_hist_raw: dict[int, dict[str, float]] = {1: {}, 2: {}, 3: {}}
     stock_stats: dict[str, dict] = {}
@@ -1055,6 +1175,7 @@ def main():
                     (analyze_ep, ep_res),
                     (analyze_horizontal_resistance, hr_cand),
                     (analyze_tight_range, tr_cand),
+                    (analyze_burst_power, bp_cand),
                 ):
                     m = fn(sym, cname, df_sym)
                     if m:
@@ -1107,13 +1228,17 @@ def main():
     tr_res = enrich(tr_cand, TR_MIN_RS)
     tr_res.sort(key=lambda r: (-r["tf_count"], -r["rs_rating"], r["min_close_spread"]))
 
+    bp_res = enrich(bp_cand)
+    bp_res.sort(key=lambda r: (-r["bp_power"], -r["c19"], -r["rs_rating"]))
+    bp_res = bp_res[:BP_MAX_RESULTS]
+
     sym_setups: dict[str, list[str]] = {}
     for lbl, grp in (("VCP", vcp_res), ("HTF", htf_res), ("EP", ep_res), ("HR", hr_res), ("TR", tr_res)):
         for r in grp:
             sym_setups.setdefault(r["symbol"], []).append(lbl)
 
     sec_res = compute_sector_rankings(sector_map, stock_stats, rs_ratings, rs_hist_raw, sym_setups, symbol_map)
-    active = {r["symbol"] for grp in (vf_res, vcp_res, htf_res, ep_res, hr_res, tr_res) for r in grp}
+    active = {r["symbol"] for grp in (vf_res, vcp_res, htf_res, ep_res, hr_res, tr_res, bp_res) for r in grp}
     bars_map = {k: v for k, v in bars_map.items() if k in active}
 
     ist = timezone(timedelta(hours=5, minutes=30))
@@ -1127,6 +1252,8 @@ def main():
         "ep_count": len(ep_res),
         "hr_count": len(hr_res),
         "tr_count": len(tr_res),
+        "bp_count": len(bp_res),
+        "bp_asof": datetime.now(ist).strftime("%Y-%m-%d"),
         "sector_count": len(sec_res),
         "bars_map": bars_map,
         "results": vf_res,
@@ -1135,12 +1262,13 @@ def main():
         "ep_results": ep_res,
         "hr_results": hr_res,
         "tr_results": tr_res,
+        "bp_results": bp_res,
         "sector_results": sec_res,
     }
 
     with open("data.json", "w", encoding="utf-8") as f:
         json.dump(payload, f, separators=(",", ":"))
-    print(f"Done. VF:{len(vf_res)} VCP:{len(vcp_res)} HTF:{len(htf_res)} EP:{len(ep_res)} HR:{len(hr_res)} TR:{len(tr_res)} SEC:{len(sec_res)}")
+    print(f"Done. VF:{len(vf_res)} VCP:{len(vcp_res)} HTF:{len(htf_res)} EP:{len(ep_res)} HR:{len(hr_res)} TR:{len(tr_res)} BP:{len(bp_res)} SEC:{len(sec_res)}")
 
 
 if __name__ == "__main__":

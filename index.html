@@ -385,6 +385,12 @@
     .chip-FORMING, .chip-APPROACHING, .chip-EXTENDED_EP { background: color-mix(in srgb, var(--form) 18%, transparent); color: var(--form); }
     .chip-textbook { background: color-mix(in srgb, var(--up) 16%, transparent); color: var(--up); border: 1px solid color-mix(in srgb, var(--up) 35%, transparent); }
     .chip-ep { background: color-mix(in srgb, var(--ep) 16%, transparent); color: var(--ep); }
+    .accent-BP_HIGH { background: linear-gradient(90deg, var(--bo), #34d399); }
+    .accent-BP_MID { background: linear-gradient(90deg, var(--form), #fbbf24); }
+    .accent-BP_LOW { background: linear-gradient(90deg, #ef4444, #f87171); }
+    .chip-BP_HIGH { background: color-mix(in srgb, var(--bo) 18%, transparent); color: var(--bo); }
+    .chip-BP_MID { background: color-mix(in srgb, var(--form) 18%, transparent); color: var(--form); }
+    .chip-BP_LOW { background: color-mix(in srgb, #ef4444 16%, transparent); color: #ef4444; }
     .chip-neutral { background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); }
 
     /* Interactive TF switcher chips on Tight Range cards */
@@ -987,6 +993,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
             <button class="mode-btn" data-mode="EP">Episodic Pivot <span class="mode-cnt" id="m-ep">-</span></button>
             <button class="mode-btn" data-mode="HR">Horizontal Res <span class="mode-cnt" id="m-hr">-</span></button>
             <button class="mode-btn" data-mode="TR">Tight Range <span class="mode-cnt" id="m-tr">-</span></button>
+            <button class="mode-btn" data-mode="BP">Burst Power <span class="mode-cnt" id="m-bp">-</span></button>
             <button class="mode-btn" data-mode="SEC">Top Sectors <span class="mode-cnt" id="m-sec">-</span></button>
             <button class="mode-btn" data-mode="FUND">Fundamentals</button>
           </div>
@@ -1156,6 +1163,47 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
         </select>
       </div>
 
+      <!-- Burst Power Filter Bar -->
+      <div class="filter-bar hidden" id="bpBar">
+        <div class="segmented" id="bpStatusTabs">
+          <button class="seg-btn active" data-status="ALL">All <span class="seg-cnt" id="bp-all"></span></button>
+          <button class="seg-btn" data-status="BP_HIGH">High ≥15 <span class="seg-cnt" id="bp-high"></span></button>
+          <button class="seg-btn" data-status="BP_MID">Medium 10–14 <span class="seg-cnt" id="bp-mid"></span></button>
+          <button class="seg-btn" data-status="BP_LOW">Low &lt;10 <span class="seg-cnt" id="bp-low"></span></button>
+          <button class="seg-btn" data-status="SAVED">★ Saved <span class="seg-cnt" id="bp-saved"></span></button>
+        </div>
+        <input type="search" id="bpSearch" placeholder="Filter symbol / name..." />
+        <select id="bpLookbackFilter">
+          <option value="3M">Lookback: 3 Months</option>
+          <option value="6M">Lookback: 6 Months</option>
+          <option value="1Y">Lookback: 1 Year</option>
+          <option value="3Y" selected>Lookback: 3 Years</option>
+          <option value="5Y">Lookback: 5 Years</option>
+        </select>
+        <select id="bpCloseFilter">
+          <option value="0">Close: Any</option>
+          <option value="25">Close in top 75% of range</option>
+          <option value="50">Close in top 50% of range</option>
+          <option value="75">Close in top 25% of range</option>
+        </select>
+        <select id="bpMinFilter">
+          <option value="0">Power: Any</option>
+          <option value="5">Power: ≥ 5</option>
+          <option value="10">Power: ≥ 10</option>
+          <option value="15">Power: ≥ 15</option>
+          <option value="20">Power: ≥ 20</option>
+          <option value="30">Power: ≥ 30</option>
+        </select>
+        <select id="bpSortFilter">
+          <option value="power">Sort: Burst Power</option>
+          <option value="c19">Sort: Most 19%+ Moves</option>
+          <option value="max">Sort: Biggest Single Move</option>
+          <option value="recent">Sort: Most Recent Burst</option>
+          <option value="rs">Sort: RS Rating</option>
+          <option value="turn">Sort: Turnover</option>
+        </select>
+      </div>
+
       <!-- 5. Horizontal Resistance Filter Bar -->
       <div class="filter-bar hidden" id="hrBar">
         <div class="segmented" id="hrStatusTabs">
@@ -1269,7 +1317,8 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
   <script>
     const PAGE_SIZE = 24;
     let barsMap = {};
-    let vfRows = [], vcpRows = [], htfRows = [], epRows = [], hrRows = [], trRows = [], secRows = [];
+    let vfRows = [], vcpRows = [], htfRows = [], epRows = [], hrRows = [], trRows = [], bpRows = [], secRows = [];
+    let bpAsof = "";
     let filteredRows = [];
     let visibleCount = PAGE_SIZE;
 
@@ -1278,6 +1327,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
     let vcpStatus = "ALL";
     let htfStatus = "ALL";
     let epStatus = "ALL";
+    let bpStatus = "ALL";
     let hrStatus = "ALL";
     let trTfFilter = "ALL";
     let secScope = "TOP7";
@@ -1488,6 +1538,8 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       let legendHtml = `<span style="color:var(--ema)">— 20 EMA</span><span style="color:var(--vol-avg)">— 50D Vol</span>`;
       if (mode === "VCP") {
         legendHtml = `<span style="color:var(--sma50)">— 50</span><span style="color:var(--sma150)">— 150</span><span style="color:var(--sma200)">— 200</span>`;
+      } else if (mode === "BP") {
+        legendHtml = `<span style="color:#3b82f6">● 5%+</span><span style="color:#f59e0b">● 10%+</span><span style="color:#22c55e">● 19%+</span><span style="color:var(--ema)">— 20 EMA</span>`;
       } else if (mode === "HR" || mode === "TR") {
         legendHtml = `<span style="color:var(--sma50)">— 50 SMA</span><span style="color:var(--vol-avg)">— 50D Vol</span>`;
       }
@@ -1592,6 +1644,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
         else if (mode === "VCP" || mode === "HTF" || mode === "HR") {
           accentColor = row.status === "BREAKOUT" ? cssVar("--bo") : ((row.status === "PIVOT_READY" || row.status === "AT_RESISTANCE") ? cssVar("--ready") : cssVar("--form"));
         } else if (mode === "EP") accentColor = cssVar("--ep");
+        else if (mode === "BP") accentColor = cssVar("--bo");
         else if (mode === "TR") accentColor = trTf === "MONTHLY" ? cssVar("--tr-m") : (trTf === "WEEKLY" ? cssVar("--tr-w") : cssVar("--tr-d"));
 
         // Determine reference price & vertical scale
@@ -1936,6 +1989,20 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
           ctx.restore();
         }
 
+        // Burst Power markers (blue 5%+, orange 10%+, green 19%+) above the thrust candle
+        if (mode === "BP") {
+          ctx.save();
+          bpActiveEvents(row).forEach(([dt, pct]) => {
+            const bi = dateToIdx.get(dt);
+            if (bi == null) return;
+            ctx.fillStyle = pct >= 19 ? "#22c55e" : (pct >= 10 ? "#f59e0b" : "#3b82f6");
+            ctx.beginPath();
+            ctx.arc(xOf(bi), yOf(bars[bi][2]) - 7, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+          });
+          ctx.restore();
+        }
+
         // HR resistance touch dots
         if (mode === "HR" && row.touch_dates && row.touch_prices) {
           ctx.save();
@@ -2134,7 +2201,8 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
           (activeMode === "HTF" && htfStatus === "SAVED") ||
           (activeMode === "EP" && epStatus === "SAVED") ||
           (activeMode === "HR" && hrStatus === "SAVED") ||
-          (activeMode === "TR" && trTfFilter === "SAVED");
+          (activeMode === "TR" && trTfFilter === "SAVED") ||
+          (activeMode === "BP" && bpStatus === "SAVED");
         if (isSavedTab) render(true);
       });
     }
@@ -2253,6 +2321,24 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       `;
       const foot = `<span>EP: ${fmtDateShort(row.ep_date)} (${row.days_ago === 0 ? "Today" : row.days_ago + "d ago"})</span><span>·</span><span>Gap ${row.ep_gap_pct >= 0 ? "+" : ""}${row.ep_gap_pct}%</span><span>·</span><span>₹${row.ep_turnover_cr} Cr</span>`;
       return buildCardShell(row, `accent-${row.status}`, chips, kpis, foot, "EP");
+    }
+
+    function buildBpCard(row) {
+      const b = row._bp || computeBp(row);
+      const lbMap = { "3M": "3 Months", "6M": "6 Months", "1Y": "1 Year", "3Y": "3 Years", "5Y": "5 Years" };
+      const lb = document.getElementById("bpLookbackFilter").value;
+      const tierLbl = { BP_HIGH: "HIGH POWER", BP_MID: "MEDIUM", BP_LOW: "LOW" }[b.tier];
+      const chips = `<span class="chip chip-${b.tier}">${tierLbl}</span><span class="chip chip-neutral">${lbMap[lb] || lb}</span>`;
+      const kpis = `
+        <div class="kpi"><div class="kpi-k">Burst Power</div><div class="kpi-v ${b.tier === "BP_LOW" ? "down" : "up"}">${b.power}</div></div>
+        <div class="kpi"><div class="kpi-k">19%+ Moves</div><div class="kpi-v">${b.c19}</div></div>
+        <div class="kpi"><div class="kpi-k">10–19% Moves</div><div class="kpi-v">${b.c10}</div></div>
+        <div class="kpi"><div class="kpi-k">5–10% Moves</div><div class="kpi-v">${b.c5}</div></div>
+      `;
+      const mxTxt = b.mx != null ? `Max <strong class="up">+${b.mx}%</strong> (${fmtDateShort(b.mxD)})` : "Max —";
+      const lastTxt = b.last ? `Last burst ${fmtDateShort(b.last)}` : "No burst";
+      const foot = `<span>${mxTxt}</span><span>·</span><span>${lastTxt}</span><span>·</span><span>₹${row.avg_turnover_cr} Cr</span>${row.dq ? `<span>·</span><span title="Moves that looked like bad split/bonus adjustments or one-day glitches were excluded">⚠ ${row.dq} bad-data move${row.dq > 1 ? "s" : ""} ignored</span>` : ""}`;
+      return buildCardShell(row, `accent-${b.tier}`, chips, kpis, foot, "BP");
     }
 
     function buildHrCard(row) {
@@ -2566,6 +2652,45 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       });
     }
 
+    // ---- Burst Power (port of the Pine indicator; recomputed client-side from stored >=5% thrusts) ----
+    function bpCutoffISO(lb) {
+      const base = bpAsof || new Date().toISOString().slice(0, 10);
+      const [y, m, d] = base.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      dt.setUTCMonth(dt.getUTCMonth() - ({ "3M": 3, "6M": 6, "1Y": 12, "3Y": 36, "5Y": 60 }[lb] || 36));
+      return dt.toISOString().slice(0, 10);
+    }
+
+    function computeBp(row) {
+      const cut = bpCutoffISO(document.getElementById("bpLookbackFilter").value);
+      const minCp = Number(document.getElementById("bpCloseFilter").value);
+      let c5 = 0, c10 = 0, c19 = 0, mx = null, mxD = null, last = null;
+      for (const [d, p, cp] of row.ev || []) {
+        if (d < cut || cp < minCp) continue;
+        if (p >= 19) c19++; else if (p >= 10) c10++; else if (p >= 5) c5++;
+        if (mx === null || p >= mx) { mx = p; mxD = d; }
+        last = d;
+      }
+      const power = Math.floor(c5 / 5 + c10 / 2 + c19 / 0.5 + 0.5);
+      return { c5, c10, c19, power, mx, mxD, last, tier: power >= 15 ? "BP_HIGH" : (power >= 10 ? "BP_MID" : "BP_LOW") };
+    }
+
+    function bpActiveEvents(row) {
+      const cut = bpCutoffISO(document.getElementById("bpLookbackFilter").value);
+      const minCp = Number(document.getElementById("bpCloseFilter").value);
+      return (row.ev || []).filter(e => e[0] >= cut && e[2] >= minCp);
+    }
+
+    function getBpBase() {
+      const q = document.getElementById("bpSearch").value.trim().toUpperCase();
+      const minP = Number(document.getElementById("bpMinFilter").value);
+      return bpRows.filter(r => {
+        r._bp = computeBp(r);
+        if (q && !`${r.symbol} ${r.name || ""} ${r.sector || ""}`.toUpperCase().includes(q)) return false;
+        return r._bp.power >= minP;
+      });
+    }
+
     function getHrBase() {
       const q = document.getElementById("hrSearch").value.trim().toUpperCase();
       const minT = Number(document.getElementById("hrTouchFilter").value);
@@ -2638,6 +2763,13 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       document.getElementById("ep-neg").textContent = epB.filter(r => r.ep_type === "NEGLECTED").length;
       document.getElementById("ep-saved").textContent = epB.filter(r => savedSet.has(r.symbol)).length;
 
+      const bpB = getBpBase();
+      document.getElementById("bp-all").textContent = bpB.length;
+      document.getElementById("bp-high").textContent = bpB.filter(r => r._bp.tier === "BP_HIGH").length;
+      document.getElementById("bp-mid").textContent = bpB.filter(r => r._bp.tier === "BP_MID").length;
+      document.getElementById("bp-low").textContent = bpB.filter(r => r._bp.tier === "BP_LOW").length;
+      document.getElementById("bp-saved").textContent = bpB.filter(r => savedSet.has(r.symbol)).length;
+
       const hrB = getHrBase();
       document.getElementById("hr-all").textContent = hrB.length;
       document.getElementById("hr-bo").textContent = hrB.filter(r => r.status === "BREAKOUT").length;
@@ -2670,6 +2802,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       if (mode === "EP") return buildEpCard(row);
       if (mode === "HR") return buildHrCard(row);
       if (mode === "TR") return buildTrCard(row);
+      if (mode === "BP") return buildBpCard(row);
       return buildSectorCard(row);
     }
 
@@ -2726,6 +2859,18 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
           if (s === "vol") return b.ep_vol_mult - a.ep_vol_mult;
           if (s === "gain") return b.ep_gain_pct - a.ep_gain_pct;
           return (b.rs_rating ?? 0) - (a.rs_rating ?? 0);
+        });
+      } else if (activeMode === "BP") {
+        const base = getBpBase();
+        filteredRows = base.filter(r => bpStatus === "SAVED" ? savedSet.has(r.symbol) : (bpStatus === "ALL" || r._bp.tier === bpStatus));
+        const s = document.getElementById("bpSortFilter").value;
+        filteredRows.sort((a, b) => {
+          if (s === "c19") return b._bp.c19 - a._bp.c19 || b._bp.power - a._bp.power;
+          if (s === "max") return (b._bp.mx ?? 0) - (a._bp.mx ?? 0);
+          if (s === "recent") return String(b._bp.last || "").localeCompare(String(a._bp.last || "")) || b._bp.power - a._bp.power;
+          if (s === "rs") return (b.rs_rating ?? 0) - (a.rs_rating ?? 0);
+          if (s === "turn") return (b.avg_turnover_cr ?? 0) - (a.avg_turnover_cr ?? 0);
+          return b._bp.power - a._bp.power || b._bp.c19 - a._bp.c19 || (b.rs_rating ?? 0) - (a.rs_rating ?? 0);
         });
       } else if (activeMode === "HR") {
         const base = getHrBase();
@@ -2844,6 +2989,11 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       epRows = data.ep_results || [];
       hrRows = data.hr_results || [];
       trRows = data.tr_results || [];
+      bpAsof = data.bp_asof || "";
+      bpRows = (data.bp_results || []).map(r => {
+        r.ev = (r.ev || []).map(([d, p, cp]) => { const t = String(d); return [`${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)}`, p, cp]; });
+        return r;
+      });
       secRows = data.sector_results || [];
 
       document.getElementById("m-vf").textContent = vfRows.length;
@@ -2852,6 +3002,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       document.getElementById("m-ep").textContent = epRows.length;
       document.getElementById("m-hr").textContent = hrRows.length;
       document.getElementById("m-tr").textContent = trRows.length;
+      document.getElementById("m-bp").textContent = bpRows.length;
       document.getElementById("m-sec").textContent = secRows.length;
       {
         const mEl = document.getElementById("meta");
@@ -3161,7 +3312,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
     }
 
     // --- EVENT LISTENERS ---
-    const MODE_BARS = { VF: "vfBar", VCP: "vcpBar", HTF: "htfBar", EP: "epBar", HR: "hrBar", TR: "trBar", SEC: "secBar" };
+    const MODE_BARS = { VF: "vfBar", VCP: "vcpBar", HTF: "htfBar", EP: "epBar", HR: "hrBar", TR: "trBar", BP: "bpBar", SEC: "secBar" };
 
     document.querySelectorAll("#modeSwitch .mode-btn").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -3195,6 +3346,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
     bindSegTabs("htfStatusTabs", "status", v => { htfStatus = v; });
     bindSegTabs("epStatusTabs", "status", v => { epStatus = v; });
     bindSegTabs("hrStatusTabs", "status", v => { hrStatus = v; });
+    bindSegTabs("bpStatusTabs", "status", v => { bpStatus = v; });
     bindSegTabs("trTfTabs", "tf", v => { trTfFilter = v; });
     bindSegTabs("secScopeTabs", "scope", v => { secScope = v; });
 
@@ -3205,6 +3357,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       "epSearch", "epGainFilter", "epVolFilter", "epDaysFilter", "epSortFilter",
       "hrSearch", "hrTouchFilter", "hrRsFilter", "hrSortFilter",
       "trSearch", "trRsFilter", "trPatternFilter", "trSpreadFilter", "trSortFilter",
+      "bpSearch", "bpLookbackFilter", "bpCloseFilter", "bpMinFilter", "bpSortFilter",
       "secSearch", "secSupportFilter", "secSortFilter"
     ].forEach(id => {
       const el = document.getElementById(id);
@@ -3280,7 +3433,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
         if (has) o.has = true;
         map.set(s, o);
       };
-      [vfRows, vcpRows, htfRows, epRows, hrRows, trRows].forEach(arr => arr.forEach(r => add(r.symbol, r.name, r.sector, false)));
+      [vfRows, vcpRows, htfRows, epRows, hrRows, trRows, bpRows].forEach(arr => arr.forEach(r => add(r.symbol, r.name, r.sector, false)));
       secRows.forEach(sec => (sec.leaders || []).concat(sec.setup_stocks || []).forEach(r => add(r.symbol, r.name, sec.sector, false)));
       try {
         const res = await fetch("./fund/index.json?t=" + Date.now());

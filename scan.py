@@ -1,8 +1,28 @@
+"""
+NSE 7-in-1 Market Tape Scanner
+==============================
+Scans NSE EQ equities via Yahoo Finance and generates `data.json` for `index.html`.
+Includes:
+  1. Volume Footprint (HVE / HV52W / HVQ within last 21 trading days)
+  2. VCP (Stage 2 Trend Template + Progressive Price/Volume Contractions)
+  3. High Tight Flag (Explosive >=75% pole + tight <=25% flag + volume dry-up)
+  4. Pradeep Bonde's Episodic Pivot (Catalyst expansion + huge vol + holding low)
+  5. Horizontal Resistance (Multi-touch flat-top ceiling + ascending pressure)
+  6. Tight Range (Daily ID/NR7, Weekly 3WT/Coil, Monthly 2M/3M Tight)
+  7. Top Sectors (Screener.in industry map + composite strength, breadth, setups & weekly rank history)
+
+Also computes a true universe-wide 1-99 Relative Strength (RS) Rating across all
+scanned NSE equities and deduplicates OHLCV chart bars into a shared `bars_map`.
+"""
+
+import html
 import io
 import json
 import os
+import re
 import time
 from datetime import datetime, timezone, timedelta
+from urllib.parse import unquote
 
 import numpy as np
 import pandas as pd
@@ -36,7 +56,7 @@ EP_LOOKBACK_DAYS = 21      # Recent EP catalyst within last 21 trading days
 EP_MIN_GAIN_PCT = 9.0      # >= 9% single-day expansion (or >= 4% gap + >= 6.5% close gain)
 EP_MIN_GAP_PCT = 4.0
 EP_MIN_VOL_MULT = 2.8      # >= 2.8x 50-day avg volume
-EP_MIN_TURNOVER_CR = 3.0   # Real institutional liquidity on EP day
+EP_MIN_TURNOVER_CR = 3.0   # Institutional liquidity on EP day
 
 # 5. Horizontal Resistance settings
 HR_LOOKBACK_DAYS = 140     # ~6.5 months ceiling detection window
@@ -45,8 +65,20 @@ HR_MIN_TOUCHES = 2         # Minimum 2 distinct swing highs on the wall
 HR_MIN_RS = 60
 HR_MIN_TURNOVER_CR = 1.0
 
+# 6. Tight Range (Daily / Weekly / Monthly) settings
+TR_MIN_RS = 60             # Focus on constructive stocks (filter higher in UI)
+TR_MIN_TURNOVER_CR = 1.0
+
+# 7. Top Sectors (Screener.in /market/) settings
+SECTORS_CACHE_FILE = "sectors.json"
+SECTORS_CACHE_MAX_DAYS = 30
+SECTOR_MIN_LIQUID_STOCKS = 3   # Minimum liquid NSE stocks to rank an industry
+SECTOR_MIN_TURNOVER_CR = 0.5   # Filter out illiquid micro-caps from sector averages
+SCREENER_MIN_COMPANIES = 4     # Skip 1-3 company micro-buckets when scraping /market/
+SCREENER_REQUEST_DELAY = 0.45  # Polite delay between Screener.in pages
+
 # General settings
-CHART_DAYS = 160
+CHART_DAYS = 180           # ~8.5 months of daily bars (covers 3M tight + prior trend)
 BATCH_SIZE = 50
 SLEEP_BETWEEN_BATCHES = 1.5
 # -----------------------------------------------
@@ -61,6 +93,7 @@ HEADERS = {
 
 
 def parse_symbol_df(df: pd.DataFrame) -> dict[str, str]:
+    """Parse NSE equity CSV into a sorted {SYMBOL: Company Name} dictionary."""
     df.columns = df.columns.str.strip().str.upper()
     if "SERIES" in df.columns:
         df = df[df["SERIES"].astype(str).str.strip() == "EQ"]
@@ -82,7 +115,7 @@ def parse_symbol_df(df: pd.DataFrame) -> dict[str, str]:
 
 
 def fetch_nse_symbols() -> dict[str, str]:
-    """Return {SYMBOL: Company Name} from symbols.csv, NSE EQUITY_L.csv, or Nifty 500."""
+    """Return {SYMBOL: Company Name} from local symbols.csv, NSE EQUITY_L.csv, or Nifty 500."""
     if os.path.exists("symbols.csv"):
         df = pd.read_csv("symbols.csv")
         return parse_symbol_df(df)
@@ -134,6 +167,7 @@ def compute_rs_raw(df: pd.DataFrame) -> float | None:
 
 
 def build_bars(df: pd.DataFrame) -> list[list]:
+    """Serialize the last CHART_DAYS of OHLCV bars as compact arrays for JSON storage."""
     chart_df = df.tail(CHART_DAYS)
     bars = []
     for idx, row in chart_df.iterrows():
@@ -148,6 +182,7 @@ def build_bars(df: pd.DataFrame) -> list[list]:
 
 
 def latest_day_change(df: pd.DataFrame) -> float:
+    """Return latest daily percentage change."""
     if len(df) < 2:
         return 0.0
     c_now = float(df["Close"].iloc[-1])
@@ -159,6 +194,7 @@ def latest_day_change(df: pd.DataFrame) -> float:
 # 1. VOLUME FOOTPRINT SCANNER
 # =========================================================
 def analyze_volume_footprint(symbol: str, company_name: str, df: pd.DataFrame) -> dict | None:
+    """Flag stocks whose peak volume in the last 21 days is HVE, HV52W, or HVQ."""
     if len(df) < MIN_HISTORY_DAYS:
         return None
 
@@ -222,6 +258,7 @@ def analyze_volume_footprint(symbol: str, company_name: str, df: pd.DataFrame) -
 # 2. VCP SCANNER
 # =========================================================
 def extract_contractions(highs: np.ndarray, lows: np.ndarray, rev: float) -> list[tuple[int, int]]:
+    """Extract sequential (peak_idx, trough_idx) pullbacks inside a consolidation base."""
     n = len(highs)
     mode = "DOWN"
     curr_p = 0
@@ -258,6 +295,7 @@ def extract_contractions(highs: np.ndarray, lows: np.ndarray, rev: float) -> lis
         if highs[curr_p] > 0 and (highs[curr_p] - lows[tail_t]) / highs[curr_p] >= 0.014:
             raw.append([curr_p, tail_t])
 
+    # Merge minor noise bounces (< 42% recovery) inside a single downward leg
     merged: list[list[int]] = []
     for p, t in raw:
         if merged:
@@ -273,6 +311,7 @@ def extract_contractions(highs: np.ndarray, lows: np.ndarray, rev: float) -> lis
 
 
 def analyze_vcp(symbol: str, company_name: str, df: pd.DataFrame) -> dict | None:
+    """Detect Stage 2 VCP setups with progressive contractions & right-side volume dry-up."""
     if len(df) < 225:
         return None
 
@@ -300,6 +339,7 @@ def analyze_vcp(symbol: str, company_name: str, df: pd.DataFrame) -> dict | None
     if avg_turn_20 < VCP_MIN_TURNOVER_CR:
         return None
 
+    # Stage 2 Trend Template
     if not (c_now >= s50 * 0.97 and c_now > s150 and c_now > s200):
         return None
     if not (s50 > s150 and s150 > s200):
@@ -454,7 +494,13 @@ def analyze_vcp(symbol: str, company_name: str, df: pd.DataFrame) -> dict | None
                 for idx_c, (p, t) in enumerate(pairs)
             ]
 
-            quality = (len(pairs) * 14) + (6 if durs[-1] < durs[0] else 0) + (10 if is_textbook else 0) - depths[-1] - (vol_dry_ratio * 18)
+            quality = (
+                (len(pairs) * 14)
+                + (6 if durs[-1] < durs[0] else 0)
+                + (10 if is_textbook else 0)
+                - depths[-1]
+                - (vol_dry_ratio * 18)
+            )
             if best_setup is None or quality > best_setup["_quality"]:
                 best_setup = {
                     "_quality": quality,
@@ -615,9 +661,9 @@ def analyze_ep(symbol: str, company_name: str, df: pd.DataFrame) -> dict | None:
     Pradeep Bonde (Stockbee) Episodic Pivot:
     - Catalyst expansion day in last 21 trading days:
       (>= 9% close-to-close gain OR >= 4% gap-up with >= 6.5% gain)
-    - Closes in upper 50% of daily range (accumulation, not faded)
-    - Massive volume surge >= 2.8x 50-day avg volume + >= ₹3 Cr turnover
-    - Not parabolically extended before EP (neglected/sideways prior 3M <= 45%)
+    - Closes in upper 50% of daily range
+    - Massive volume surge >= 2.8x 50D avg volume + >= ₹3 Cr turnover
+    - Not parabolically extended before EP (prior 3M <= 45%)
     - Holding above EP day low since the catalyst
     """
     if len(df) < 80:
@@ -722,10 +768,9 @@ def analyze_ep(symbol: str, company_name: str, df: pd.DataFrame) -> dict | None:
 def analyze_horizontal_resistance(symbol: str, company_name: str, df: pd.DataFrame) -> dict | None:
     """
     Horizontal Resistance (Flat-Top / Multi-Touch Ceiling):
-    - Detects >= 2 distinct swing highs aligned within a tight ±2.2% horizontal ceiling
-      over the last 40-140 trading days without prior sustained breakouts above it.
-    - Stock must be in an uptrend (Close >= 50 SMA * 0.98) and either coiling right
-      underneath the ceiling or freshly breaking out above it.
+    - Detects >= 2 distinct swing highs within ±2.2% over the last 40-140 trading days
+      without prior sustained breakouts above the wall.
+    - Stock must be in an uptrend (Close >= 50 SMA * 0.98) and near or breaking the wall.
     """
     if len(df) < 120:
         return None
@@ -847,6 +892,723 @@ def analyze_horizontal_resistance(symbol: str, company_name: str, df: pd.DataFra
     }
 
 
+# =========================================================
+# 6. TIGHT RANGE SCANNER (DAILY, WEEKLY & MONTHLY)
+# =========================================================
+def analyze_tight_range(symbol: str, company_name: str, df: pd.DataFrame) -> dict | None:
+    """
+    Multi-timeframe Tight Range & Volatility Compression detector:
+    - DAILY:   3-4 tight daily closes (<= 2.6%), narrow H-L box (<= 6.2%), contracting
+               daily range vs 20D ADR (or Inside Day / NR7) with quiet volume.
+    - WEEKLY:  O'Neil 3-Weeks Tight (3WT: 3 weekly closes within <= 2.4%) OR
+               tight 3-week range squeeze (<= 8.0%) with contracting weekly range / Inside Week.
+    - MONTHLY: 2-3 Months Tight closes (<= 4.2% for 3M or <= 2.5% for 2M) OR
+               compressed monthly range / Inside Month while holding near highs.
+    """
+    if len(df) < 65:
+        return None
+
+    close = df["Close"]
+    high = df["High"]
+    low = df["Low"]
+    vol = df["Volume"]
+
+    avg_turn_20 = float((close.tail(20) * vol.tail(20)).mean()) / 1e7
+    if avg_turn_20 < TR_MIN_TURNOVER_CR:
+        return None
+
+    sma50 = close.rolling(50).mean()
+    c_now = float(close.iloc[-1])
+    s50 = float(sma50.iloc[-1])
+    if np.isnan(s50) or c_now < s50 * 0.98:
+        return None
+
+    high_52w = float(high.tail(YEAR_DAYS).max())
+    from_52w_high_pct = ((c_now / high_52w) - 1.0) * 100.0 if high_52w > 0 else 0.0
+    if from_52w_high_pct < -28.0:
+        return None
+
+    vol50_now = float(vol.tail(50).mean())
+    if vol50_now <= 0:
+        return None
+
+    # ---- A. DAILY TIGHT ----
+    daily_obj = None
+    d_rng_pct = ((high - low) / close.replace(0, np.nan)) * 100.0
+    adr20 = float(d_rng_pct.tail(20).mean())
+    adr3 = float(d_rng_pct.tail(3).mean())
+    d_atr_ratio = (adr3 / adr20) if adr20 > 0 else 1.0
+
+    last4 = df.tail(4)
+    c4_min, c4_max = float(last4["Close"].min()), float(last4["Close"].max())
+    h4_max, l4_min = float(last4["High"].max()), float(last4["Low"].min())
+    d4_close_spread = ((c4_max - c4_min) / c4_min) * 100.0 if c4_min > 0 else 99.0
+    d4_box_range = ((h4_max - l4_min) / l4_min) * 100.0 if l4_min > 0 else 99.0
+
+    last3 = df.tail(3)
+    c3_min, c3_max = float(last3["Close"].min()), float(last3["Close"].max())
+    h3_max, l3_min = float(last3["High"].max()), float(last3["Low"].min())
+    d3_close_spread = ((c3_max - c3_min) / c3_min) * 100.0 if c3_min > 0 else 99.0
+    d3_box_range = ((h3_max - l3_min) / l3_min) * 100.0 if l3_min > 0 else 99.0
+
+    inside_day = (
+        float(high.iloc[-1]) <= float(high.iloc[-2]) * 1.002
+        and float(low.iloc[-1]) >= float(low.iloc[-2]) * 0.998
+    )
+    nr7 = float(d_rng_pct.iloc[-1]) <= float(d_rng_pct.tail(7).min()) + 1e-9
+    d_vol_ratio = float(vol.tail(3).median()) / vol50_now
+
+    qual_d4 = d4_close_spread <= 2.6 and d4_box_range <= 6.2 and (d_atr_ratio <= 0.72 or inside_day or nr7) and d_vol_ratio <= 0.95
+    qual_d3 = d3_close_spread <= 1.6 and d3_box_range <= 4.5 and d_vol_ratio <= 0.95
+
+    if qual_d4 or qual_d3:
+        use4 = qual_d4
+        sub = last4 if use4 else last3
+        bh = float(sub["High"].max())
+        bl = float(sub["Low"].min())
+        tags = []
+        if inside_day:
+            tags.append("ID")
+        if nr7:
+            tags.append("NR7")
+        daily_obj = {
+            "bars": 4 if use4 else 3,
+            "close_spread": round(d4_close_spread if use4 else d3_close_spread, 2),
+            "box_range": round(d4_box_range if use4 else d3_box_range, 2),
+            "atr_ratio": round(d_atr_ratio, 2),
+            "vol_ratio": round(d_vol_ratio, 2),
+            "inside": bool(inside_day),
+            "nr7": bool(nr7),
+            "tag": "+".join(tags) if tags else f"{4 if use4 else 3}D Tight",
+            "start_date": sub.index[0].strftime("%Y-%m-%d"),
+            "box_high": round(bh, 2),
+            "box_low": round(bl, 2),
+            "dist_high_pct": round(((c_now - bh) / bh) * 100.0, 2) if bh > 0 else 0.0,
+        }
+
+    # ---- B. WEEKLY TIGHT (3WT / Weekly Squeeze) ----
+    weekly_obj = None
+    if len(df) >= 60:
+        w_df = pd.DataFrame({
+            "Open": df["Open"].resample("W-FRI").first(),
+            "High": df["High"].resample("W-FRI").max(),
+            "Low": df["Low"].resample("W-FRI").min(),
+            "Close": df["Close"].resample("W-FRI").last(),
+            "Volume": df["Volume"].resample("W-FRI").sum(),
+            "Days": df["Close"].resample("W-FRI").count(),
+            "StartDate": df.index.to_series().resample("W-FRI").first(),
+        }).dropna(subset=["Close"])
+
+        w_eval = w_df.iloc[:-1] if (len(w_df) >= 12 and int(w_df["Days"].iloc[-1]) < 3) else w_df
+        if len(w_eval) >= 10:
+            w_rng_pct = ((w_eval["High"] - w_eval["Low"]) / w_eval["Close"].replace(0, np.nan)) * 100.0
+            w_adr10 = float(w_rng_pct.tail(10).mean())
+            w_adr2 = float(w_rng_pct.tail(2).mean())
+            w_atr_ratio = (w_adr2 / w_adr10) if w_adr10 > 0 else 1.0
+
+            w3 = w_eval.tail(3)
+            wc_min, wc_max = float(w3["Close"].min()), float(w3["Close"].max())
+            wh_max, wl_min = float(w3["High"].max()), float(w3["Low"].min())
+            w3_close_spread = ((wc_max - wc_min) / wc_min) * 100.0 if wc_min > 0 else 99.0
+            w3_box_range = ((wh_max - wl_min) / wl_min) * 100.0 if wl_min > 0 else 99.0
+
+            inside_week = (
+                float(w_eval["High"].iloc[-1]) <= float(w_eval["High"].iloc[-2]) * 1.003
+                and float(w_eval["Low"].iloc[-1]) >= float(w_eval["Low"].iloc[-2]) * 0.997
+            )
+            w_vol10 = float(w_eval["Volume"].tail(10).mean())
+            w_vol_ratio = float(w3["Volume"].median()) / w_vol10 if w_vol10 > 0 else 1.0
+
+            price_intact = (c_now >= wl_min * 0.985) and (c_now <= wh_max * 1.055)
+            qual_3wt = w3_close_spread <= 2.4 and w3_box_range <= 11.0 and price_intact
+            qual_wsq = w3_box_range <= 8.0 and (w_atr_ratio <= 0.72 or inside_week) and price_intact
+
+            if qual_3wt or qual_wsq:
+                start_dt = w3["StartDate"].iloc[0]
+                tag = "3WT" if qual_3wt else ("Inside Wk" if inside_week else "3W Coil")
+                if qual_3wt and inside_week:
+                    tag = "3WT+IW"
+                weekly_obj = {
+                    "bars": 3,
+                    "close_spread": round(w3_close_spread, 2),
+                    "box_range": round(w3_box_range, 2),
+                    "atr_ratio": round(w_atr_ratio, 2),
+                    "vol_ratio": round(w_vol_ratio, 2),
+                    "inside": bool(inside_week),
+                    "tag": tag,
+                    "start_date": start_dt.strftime("%Y-%m-%d"),
+                    "box_high": round(wh_max, 2),
+                    "box_low": round(wl_min, 2),
+                    "dist_high_pct": round(((c_now - wh_max) / wh_max) * 100.0, 2) if wh_max > 0 else 0.0,
+                }
+
+    # ---- C. MONTHLY TIGHT (2M / 3M Tight / Inside Month) ----
+    monthly_obj = None
+    if len(df) >= 150:
+        tmp = df.copy()
+        tmp["_ym"] = tmp.index.to_period("M")
+        tmp["_dt"] = tmp.index
+        m_df = tmp.groupby("_ym", sort=True).agg(
+            Open=("Open", "first"),
+            High=("High", "max"),
+            Low=("Low", "min"),
+            Close=("Close", "last"),
+            Volume=("Volume", "sum"),
+            Days=("Close", "count"),
+            StartDate=("_dt", "first"),
+        )
+
+        m_eval = m_df.iloc[:-1] if (len(m_df) >= 7 and int(m_df["Days"].iloc[-1]) < 10) else m_df
+        if len(m_eval) >= 6:
+            m_rng_pct = ((m_eval["High"] - m_eval["Low"]) / m_eval["Close"].replace(0, np.nan)) * 100.0
+            m_adr6 = float(m_rng_pct.tail(6).mean())
+            m_adr2 = float(m_rng_pct.tail(2).mean())
+            m_atr_ratio = (m_adr2 / m_adr6) if m_adr6 > 0 else 1.0
+
+            m3 = m_eval.tail(3)
+            m3c_min, m3c_max = float(m3["Close"].min()), float(m3["Close"].max())
+            m3h_max, m3l_min = float(m3["High"].max()), float(m3["Low"].min())
+            m3_close_spread = ((m3c_max - m3c_min) / m3c_min) * 100.0 if m3c_min > 0 else 99.0
+            m3_box_range = ((m3h_max - m3l_min) / m3l_min) * 100.0 if m3l_min > 0 else 99.0
+
+            m2 = m_eval.tail(2)
+            m2c_min, m2c_max = float(m2["Close"].min()), float(m2["Close"].max())
+            m2h_max, m2l_min = float(m2["High"].max()), float(m2["Low"].min())
+            m2_close_spread = ((m2c_max - m2c_min) / m2c_min) * 100.0 if m2c_min > 0 else 99.0
+            m2_box_range = ((m2h_max - m2l_min) / m2l_min) * 100.0 if m2l_min > 0 else 99.0
+
+            inside_month = (
+                float(m_eval["High"].iloc[-1]) <= float(m_eval["High"].iloc[-2]) * 1.005
+                and float(m_eval["Low"].iloc[-1]) >= float(m_eval["Low"].iloc[-2]) * 0.995
+            )
+            m_vol6 = float(m_eval["Volume"].tail(6).mean())
+            m_vol_ratio = float(m2["Volume"].median()) / m_vol6 if m_vol6 > 0 else 1.0
+
+            m3_intact = (c_now >= m3l_min * 0.97) and (c_now <= m3h_max * 1.06)
+            m2_intact = (c_now >= m2l_min * 0.97) and (c_now <= m2h_max * 1.06)
+
+            qual_m3 = m3_close_spread <= 4.2 and m3_box_range <= 16.5 and m3_intact
+            qual_m2 = m2_close_spread <= 2.5 and m2_box_range <= 11.5 and (m_atr_ratio <= 0.72 or inside_month) and m2_intact
+
+            if qual_m3 or qual_m2:
+                use3 = qual_m3
+                sub = m3 if use3 else m2
+                bh = m3h_max if use3 else m2h_max
+                bl = m3l_min if use3 else m2l_min
+                tag = "3M Tight" if use3 else ("Inside Mo" if inside_month else "2M Tight")
+                if use3 and inside_month:
+                    tag = "3MT+IM"
+                monthly_obj = {
+                    "bars": 3 if use3 else 2,
+                    "close_spread": round(m3_close_spread if use3 else m2_close_spread, 2),
+                    "box_range": round(m3_box_range if use3 else m2_box_range, 2),
+                    "atr_ratio": round(m_atr_ratio, 2),
+                    "vol_ratio": round(m_vol_ratio, 2),
+                    "inside": bool(inside_month),
+                    "tag": tag,
+                    "start_date": sub["StartDate"].iloc[0].strftime("%Y-%m-%d"),
+                    "box_high": round(bh, 2),
+                    "box_low": round(bl, 2),
+                    "dist_high_pct": round(((c_now - bh) / bh) * 100.0, 2) if bh > 0 else 0.0,
+                }
+
+    tfs = []
+    if daily_obj:
+        tfs.append("DAILY")
+    if weekly_obj:
+        tfs.append("WEEKLY")
+    if monthly_obj:
+        tfs.append("MONTHLY")
+
+    if not tfs:
+        return None
+
+    primary_tf = "MONTHLY" if monthly_obj else ("WEEKLY" if weekly_obj else "DAILY")
+    p_obj = monthly_obj if primary_tf == "MONTHLY" else (weekly_obj if primary_tf == "WEEKLY" else daily_obj)
+
+    return {
+        "symbol": symbol,
+        "name": company_name,
+        "tfs": tfs,
+        "tf_count": len(tfs),
+        "primary_tf": primary_tf,
+        "ltp": round(c_now, 2),
+        "day_chg_pct": latest_day_change(df),
+        "from_52w_high_pct": round(from_52w_high_pct, 1),
+        "avg_turnover_cr": round(avg_turn_20, 2),
+        "min_close_spread": round(min(x["close_spread"] for x in (daily_obj, weekly_obj, monthly_obj) if x), 2),
+        "min_box_range": round(min(x["box_range"] for x in (daily_obj, weekly_obj, monthly_obj) if x), 2),
+        "primary_box_high": p_obj["box_high"],
+        "primary_box_low": p_obj["box_low"],
+        "daily": daily_obj,
+        "weekly": weekly_obj,
+        "monthly": monthly_obj,
+        "sma50": [None if np.isnan(x) else round(float(x), 2) for x in sma50.tail(CHART_DAYS)],
+    }
+
+
+# =========================================================
+# 7. SCREENER.IN SECTOR MAP & TOP SECTORS ENGINE
+# =========================================================
+def load_or_fetch_sectors(valid_symbols: set[str]) -> dict[str, dict]:
+    """
+    Returns {Industry Name: {"url": str, "symbols": [NSE_SYM, ...]}}.
+    Priority:
+      1. Local `sectors.csv` override (columns: Symbol, Industry)
+      2. Fresh `sectors.json` cache (< 30 days old)
+      3. Scrape public https://www.screener.in/market/ & save to `sectors.json`
+    """
+    # 1. Optional user-provided CSV override
+    if os.path.exists("sectors.csv"):
+        try:
+            df = pd.read_csv("sectors.csv")
+            df.columns = df.columns.str.strip().str.upper()
+            sym_col = next((c for c in ("SYMBOL", "NSE CODE", "TICKER") if c in df.columns), df.columns[0])
+            ind_col = next((c for c in ("INDUSTRY", "SECTOR", "SUB-SECTOR", "GROUP") if c in df.columns), df.columns[1])
+            sectors: dict[str, dict] = {}
+            for _, row in df.iterrows():
+                s = str(row[sym_col]).strip().upper()
+                ind = str(row[ind_col]).strip()
+                if s in valid_symbols and ind and ind.lower() != "nan":
+                    sectors.setdefault(ind, {"url": "", "symbols": []})
+                    if s not in sectors[ind]["symbols"]:
+                        sectors[ind]["symbols"].append(s)
+            if sectors:
+                print(f"Loaded {len(sectors)} sectors from local sectors.csv")
+                return sectors
+        except Exception as exc:
+            print(f"Could not parse sectors.csv: {exc}")
+
+    # 2. Load cached sectors.json if still fresh
+    cache_data: dict = {"updated_ts": 0, "industries": {}, "fetched_urls": []}
+    if os.path.exists(SECTORS_CACHE_FILE):
+        try:
+            with open(SECTORS_CACHE_FILE, "r", encoding="utf-8") as f:
+                cache_data = json.load(f)
+            age_days = (time.time() - float(cache_data.get("updated_ts", 0))) / 86400.0
+            cached_inds = cache_data.get("industries", {})
+            if len(cached_inds) >= 25 and age_days < SECTORS_CACHE_MAX_DAYS:
+                print(f"Loaded {len(cached_inds)} Screener industries from cache ({age_days:.1f}d old)")
+                return cached_inds
+        except Exception as exc:
+            print(f"Warning: could not read {SECTORS_CACHE_FILE}: {exc}")
+
+    # 3. Scrape https://www.screener.in/market/ politely
+    print("Fetching industry directory from https://www.screener.in/market/ ...")
+    session = requests.Session()
+    session.headers.update({
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
+        ),
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+    })
+
+    industries: dict[str, dict] = dict(cache_data.get("industries", {}))
+    fetched_urls: set[str] = set(cache_data.get("fetched_urls", []))
+
+    try:
+        resp = session.get("https://www.screener.in/market/", timeout=25)
+        if resp.status_code != 200:
+            print(f"Screener /market/ returned HTTP {resp.status_code}; using cached sectors ({len(industries)}).")
+            return industries
+        market_html = resp.text
+    except Exception as exc:
+        print(f"Could not reach Screener /market/: {exc}; using cached sectors ({len(industries)}).")
+        return industries
+
+    # Parse every row in the Industries Overview table: link + company count
+    row_pattern = re.compile(
+        r'<tr[^>]*>.*?<a\s+href="(/market/IN[^"]+)"[^>]*>(.*?)</a>.*?<td[^>]*>\s*([\d,]+)\s*</td>',
+        re.DOTALL | re.IGNORECASE,
+    )
+    entries: list[tuple[str, str, int]] = []
+    seen_paths: set[str] = set()
+    for path, raw_name, raw_cnt in row_pattern.findall(market_html):
+        if path in seen_paths:
+            continue
+        seen_paths.add(path)
+        name = html.unescape(re.sub(r"<[^>]+>", "", raw_name)).strip()
+        cnt = int(raw_cnt.replace(",", "")) if raw_cnt else 0
+        if name and cnt >= SCREENER_MIN_COMPANIES:
+            entries.append((path, name, cnt))
+
+    # Fallback link parser if table layout ever shifts
+    if not entries:
+        for path, raw_name in re.findall(r'<a\s+href="(/market/IN[^"]+)"[^>]*>(.*?)</a>', market_html, re.IGNORECASE):
+            if path in seen_paths:
+                continue
+            seen_paths.add(path)
+            name = html.unescape(re.sub(r"<[^>]+>", "", raw_name)).strip()
+            if name:
+                entries.append((path, name, 10))
+
+    print(f"Found {len(entries)} Screener industries with >= {SCREENER_MIN_COMPANIES} companies.")
+    company_re = re.compile(r'href="/company/([^/"?]+)(?:/consolidated)?/"', re.IGNORECASE)
+
+    rate_limited = False
+    newly_fetched = 0
+
+    for path, ind_name, est_cnt in entries:
+        full_url = f"https://www.screener.in{path}"
+        if path in fetched_urls and ind_name in industries and industries[ind_name].get("symbols"):
+            continue
+
+        matched_syms: list[str] = []
+        seen_sym: set[str] = set()
+        max_pages = min(5, max(1, (est_cnt // 50) + 1))
+
+        for page in range(1, max_pages + 1):
+            page_url = f"{full_url}?limit=50&page={page}"
+            page_html = ""
+            got_429 = False
+            for attempt in range(2):
+                try:
+                    r = session.get(page_url, timeout=20)
+                    if r.status_code == 200:
+                        page_html = r.text
+                        got_429 = False
+                        break
+                    if r.status_code == 429:
+                        got_429 = True
+                        wait_s = 4.0 * (attempt + 1)
+                        print(f"Screener rate limit (429) on {ind_name}, waiting {wait_s:.0f}s...")
+                        time.sleep(wait_s)
+                    else:
+                        break
+                except Exception:
+                    time.sleep(1.5)
+
+            if not page_html:
+                if got_429:
+                    rate_limited = True
+                break
+
+            for raw_code in company_re.findall(page_html):
+                sym = unquote(raw_code).strip().upper()
+                if sym in valid_symbols and sym not in seen_sym:
+                    seen_sym.add(sym)
+                    matched_syms.append(sym)
+
+            # Stop early if no next page link exists
+            if f"page={page + 1}" not in page_html:
+                break
+            time.sleep(SCREENER_REQUEST_DELAY)
+
+        if matched_syms:
+            industries[ind_name] = {"url": full_url, "symbols": matched_syms}
+            fetched_urls.add(path)
+            newly_fetched += 1
+
+        if rate_limited:
+            print("Stopping Screener scrape early due to rate limit; saving progress to sectors.json.")
+            break
+
+        time.sleep(SCREENER_REQUEST_DELAY)
+
+    # Persist cache (even partial progress is preserved for next run)
+    if industries:
+        is_complete = not rate_limited
+        try:
+            with open(SECTORS_CACHE_FILE, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "updated_ts": int(time.time()) if is_complete else 0,
+                        "updated_at": datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%Y-%m-%d %H:%M IST"),
+                        "industries": industries,
+                        "fetched_urls": sorted(fetched_urls),
+                    },
+                    f,
+                    separators=(",", ":"),
+                )
+            print(f"Saved {len(industries)} industries ({newly_fetched} newly fetched) to {SECTORS_CACHE_FILE}")
+        except Exception as exc:
+            print(f"Could not write {SECTORS_CACHE_FILE}: {exc}")
+
+    return industries
+
+
+def compute_rs_raw_slice(closes: np.ndarray) -> float | None:
+    """Weighted multi-quarter performance score on a raw numpy close array."""
+    n = len(closes)
+    if n < QUARTER_DAYS:
+        return None
+    latest = float(closes[-1])
+    if latest <= 0 or np.isnan(latest):
+        return None
+
+    lookbacks = [(63, 0.40), (126, 0.20), (189, 0.20), (252, 0.20)]
+    w_sum = 0.0
+    w_tot = 0.0
+    for days, weight in lookbacks:
+        if n > days:
+            past = float(closes[-1 - days])
+            if past > 0 and not np.isnan(past):
+                w_sum += ((latest / past) - 1.0) * weight
+                w_tot += weight
+    return (w_sum / w_tot) if w_tot > 0 else None
+
+
+def extract_stock_snapshot(df: pd.DataFrame) -> tuple[dict | None, dict[int, float]]:
+    """Compute current + 1W/2W/3W historical metrics for sector breadth & rank tracking."""
+    if len(df) < 65:
+        return None, {}
+
+    closes = df["Close"].to_numpy(dtype=float)
+    highs = df["High"].to_numpy(dtype=float)
+    vols = df["Volume"].to_numpy(dtype=float)
+    n = len(closes)
+
+    avg_turn_20 = float(np.mean(closes[-20:] * vols[-20:])) / 1e7
+    if avg_turn_20 < SECTOR_MIN_TURNOVER_CR:
+        return None, {}
+
+    def snap_at(end_idx: int) -> tuple[dict | None, float | None]:
+        if end_idx < 55:
+            return None, None
+        c_end = closes[end_idx]
+        if c_end <= 0:
+            return None, None
+        c_1d = closes[end_idx - 1]
+        c_1w = closes[end_idx - 5] if end_idx >= 5 else c_end
+        c_1m = closes[end_idx - 21] if end_idx >= 21 else closes[0]
+        sma50_val = float(np.mean(closes[end_idx - 49 : end_idx + 1]))
+        h52_start = max(0, end_idx - YEAR_DAYS + 1)
+        h52 = float(np.max(highs[h52_start : end_idx + 1]))
+        from_52wh = ((c_end / h52) - 1.0) * 100.0 if h52 > 0 else -99.0
+
+        info = {
+            "ltp": round(float(c_end), 2),
+            "ret_1d": round(((c_end / c_1d) - 1.0) * 100.0, 2) if c_1d > 0 else 0.0,
+            "ret_1w": round(((c_end / c_1w) - 1.0) * 100.0, 2) if c_1w > 0 else 0.0,
+            "ret_1m": round(((c_end / c_1m) - 1.0) * 100.0, 2) if c_1m > 0 else 0.0,
+            "above_50": bool(c_end > sma50_val),
+            "near_52wh": bool(from_52wh >= -15.0),
+            "from_52wh": round(from_52wh, 1),
+        }
+        rs_val = compute_rs_raw_slice(closes[: end_idx + 1])
+        return info, rs_val
+
+    curr_info, _ = snap_at(n - 1)
+    if curr_info is None:
+        return None, {}
+
+    curr_info["avg_turn_20"] = round(avg_turn_20, 2)
+    hist_snaps: dict[int, dict] = {}
+    hist_rs_raw: dict[int, float] = {}
+    for w in (1, 2, 3):
+        end_i = n - 1 - (w * 5)
+        h_info, h_rs = snap_at(end_i)
+        if h_info is not None:
+            hist_snaps[w] = h_info
+            if h_rs is not None:
+                hist_rs_raw[w] = h_rs
+
+    curr_info["hist"] = hist_snaps
+    return curr_info, hist_rs_raw
+
+
+def percentile_rank_map(score_map: dict[str, float]) -> dict[str, int]:
+    """Convert raw scores into 1..99 percentile ratings."""
+    if not score_map:
+        return {}
+    ordered = sorted(score_map.keys(), key=lambda s: score_map[s])
+    total = len(ordered)
+    out: dict[str, int] = {}
+    for rank, sym in enumerate(ordered):
+        pct = int(round((rank / max(1, total - 1)) * 98)) + 1
+        out[sym] = max(1, min(99, pct))
+    return out
+
+
+def compute_sector_rankings(
+    sector_map: dict[str, dict],
+    stock_stats: dict[str, dict],
+    rs_ratings: dict[str, int],
+    rs_hist_raw: dict[int, dict[str, float]],
+    symbol_setups: dict[str, list[str]],
+    symbol_map: dict[str, str],
+) -> list[dict]:
+    """Score & rank all Screener.in industries now and at 1W / 2W / 3W ago."""
+    if not sector_map:
+        return []
+
+    hist_rs_ratings = {w: percentile_rank_map(rs_hist_raw[w]) for w in (1, 2, 3)}
+
+    def score_group(members: list[str], week_back: int) -> tuple[float, dict] | None:
+        snaps = []
+        for sym in members:
+            st = stock_stats.get(sym)
+            if not st:
+                continue
+            if week_back == 0:
+                snaps.append((sym, st, rs_ratings.get(sym, 50)))
+            else:
+                h_st = st["hist"].get(week_back)
+                if h_st is not None:
+                    snaps.append((sym, h_st, hist_rs_ratings[week_back].get(sym, 50)))
+
+        cnt = len(snaps)
+        if cnt < SECTOR_MIN_LIQUID_STOCKS:
+            return None
+
+        leaders = [x for x in snaps if x[2] >= 80]
+        near_hi = [x for x in snaps if x[1]["near_52wh"]]
+        in_up = [x for x in snaps if x[1]["above_50"]]
+
+        leader_ratio = len(leaders) / cnt
+        near_ratio = len(near_hi) / cnt
+        up_ratio = len(in_up) / cnt
+
+        med_1d = float(np.median([x[1]["ret_1d"] for x in snaps]))
+        med_1w = float(np.median([x[1]["ret_1w"] for x in snaps]))
+        med_1m = float(np.median([x[1]["ret_1m"] for x in snaps]))
+        avg_rs = float(np.mean([x[2] for x in snaps]))
+
+        # Normalize 1M median return (-15% -> 0, +25% -> 100)
+        ret_component = max(0.0, min(100.0, ((med_1m + 15.0) / 40.0) * 100.0))
+
+        # Composite 0-99 score blending leadership, 52W proximity, trend breadth & momentum
+        raw_score = (
+            (leader_ratio * 100.0) * 0.34
+            + (near_ratio * 100.0) * 0.24
+            + (up_ratio * 100.0) * 0.22
+            + ret_component * 0.12
+            + avg_rs * 0.08
+        )
+        # Small-group confidence damping so a 3-stock bucket doesn't trivially beat 25-stock leaders
+        conf = min(1.0, 0.84 + 0.16 * (cnt / 8.0))
+        final_score = int(round(max(1.0, min(99.0, raw_score * conf))))
+
+        return raw_score * conf, {
+            "score": final_score,
+            "count": cnt,
+            "leaders_count": len(leaders),
+            "near_52wh_count": len(near_hi),
+            "uptrend_count": len(in_up),
+            "uptrend_pct": int(round(up_ratio * 100.0)),
+            "ret_1d": round(med_1d, 2),
+            "ret_1w": round(med_1w, 2),
+            "ret_1m": round(med_1m, 2),
+            "avg_rs": int(round(avg_rs)),
+            "snaps": snaps,
+        }
+
+    # Compute rankings for Now (0), 1W ago (1), 2W ago (2), 3W ago (3)
+    week_ranks: dict[int, dict[str, int]] = {}
+    current_data: dict[str, tuple[float, dict]] = {}
+
+    for w in (0, 1, 2, 3):
+        scored_list = []
+        for ind_name, info in sector_map.items():
+            res = score_group(info.get("symbols", []), w)
+            if res is not None:
+                scored_list.append((ind_name, res[0], res[1]))
+        scored_list.sort(key=lambda x: (-x[1], -x[2]["ret_1m"], -x[2]["leaders_count"]))
+        week_ranks[w] = {item[0]: idx + 1 for idx, item in enumerate(scored_list)}
+        if w == 0:
+            for item in scored_list:
+                current_data[item[0]] = (item[1], item[2])
+
+    sector_results = []
+    for ind_name, (_, metrics) in sorted(current_data.items(), key=lambda kv: week_ranks[0][kv[0]]):
+        rank_now = week_ranks[0][ind_name]
+        rank_1w = week_ranks[1].get(ind_name)
+        rank_2w = week_ranks[2].get(ind_name)
+        rank_3w = week_ranks[3].get(ind_name)
+
+        rank_delta = (rank_1w - rank_now) if rank_1w is not None else 0
+
+        # Consecutive weeks in Top 7 (or Top 10)
+        wks_top7 = 0
+        if rank_now <= 7:
+            wks_top7 = 1
+            if rank_1w is not None and rank_1w <= 7:
+                wks_top7 = 2
+                if rank_2w is not None and rank_2w <= 7:
+                    wks_top7 = 3
+                    if rank_3w is not None and rank_3w <= 7:
+                        wks_top7 = 4
+
+        if wks_top7 >= 3:
+            tenure = "3+ weeks in Top 7"
+        elif wks_top7 == 2:
+            tenure = "2 weeks in Top 7"
+        elif wks_top7 == 1:
+            tenure = "New in Top 7 this week"
+        elif rank_now <= 15 and (rank_1w is None or rank_1w > 15):
+            tenure = "Entered Top 15 this week"
+        elif rank_delta >= 5:
+            tenure = f"Surging (+{rank_delta} spots)"
+        else:
+            tenure = f"Rank #{rank_now} of {len(current_data)}"
+
+        up_pct = metrics["uptrend_pct"]
+        if up_pct >= 65:
+            support_level = "STRONG"
+            support_text = "Strong — broad group uptrend"
+        elif up_pct >= 42:
+            support_level = "MODERATE"
+            support_text = "Moderate — selective uptrend"
+        else:
+            support_level = "WEAK"
+            support_text = "Narrow — few leaders carrying group"
+
+        # Sort members by RS Rating descending
+        snaps_sorted = sorted(metrics["snaps"], key=lambda x: (-x[2], -x[1]["ret_1m"]))
+
+        setup_stocks = []
+        leader_stocks = []
+        all_symbols = []
+        for sym, st, rs in snaps_sorted:
+            all_symbols.append(sym)
+            tags = symbol_setups.get(sym, [])
+            stock_entry = {
+                "symbol": sym,
+                "name": symbol_map.get(sym, ""),
+                "rs": rs,
+                "ltp": st["ltp"],
+                "ret_1d": st["ret_1d"],
+                "ret_1m": st["ret_1m"],
+                "from_52wh": st["from_52wh"],
+                "above_50": st["above_50"],
+                "setups": tags,
+            }
+            if tags:
+                setup_stocks.append(stock_entry)
+            if len(leader_stocks) < 10:
+                leader_stocks.append(stock_entry)
+
+        sector_results.append({
+            "rank": rank_now,
+            "prev_rank": rank_1w,
+            "rank_delta": rank_delta,
+            "wks_top7": wks_top7,
+            "tenure": tenure,
+            "sector": ind_name,
+            "screener_url": sector_map[ind_name].get("url", ""),
+            "score": metrics["score"],
+            "count": metrics["count"],
+            "leaders_count": metrics["leaders_count"],
+            "near_52wh_count": metrics["near_52wh_count"],
+            "uptrend_count": metrics["uptrend_count"],
+            "uptrend_pct": up_pct,
+            "support_level": support_level,
+            "support_text": support_text,
+            "ret_1d": metrics["ret_1d"],
+            "ret_1w": metrics["ret_1w"],
+            "ret_1m": metrics["ret_1m"],
+            "avg_rs": metrics["avg_rs"],
+            "setup_count": len(setup_stocks),
+            "setup_stocks": setup_stocks[:12],
+            "leaders": leader_stocks,
+            "all_symbols": all_symbols,
+        })
+
+    return sector_results
+
+
 def main():
     symbol_map = fetch_nse_symbols()
     symbols = list(symbol_map.keys())
@@ -856,14 +1618,18 @@ def main():
     htf_results = []
     ep_results = []
     hr_candidates = []
+    tr_candidates = []
 
     rs_scores: dict[str, float] = {}
+    rs_hist_raw: dict[int, dict[str, float]] = {1: {}, 2: {}, 3: {}}
+    stock_stats: dict[str, dict] = {}
     bars_map: dict[str, list] = {}
 
+    total_batches = (len(symbols) - 1) // BATCH_SIZE + 1
     for i in range(0, len(symbols), BATCH_SIZE):
         batch = symbols[i : i + BATCH_SIZE]
         yf_tickers = [f"{s}.NS" for s in batch]
-        print(f"Scanning batch {i // BATCH_SIZE + 1}/{(len(symbols) - 1) // BATCH_SIZE + 1} ({len(batch)} stocks)...")
+        print(f"Scanning batch {i // BATCH_SIZE + 1}/{total_batches} ({len(batch)} stocks)...")
 
         try:
             data = yf.download(
@@ -899,9 +1665,19 @@ def main():
                 if df_sym.empty:
                     continue
 
+                # Ensure timezone-naive DatetimeIndex for clean weekly/monthly resampling
+                if getattr(df_sym.index, "tz", None) is not None:
+                    df_sym.index = df_sym.index.tz_localize(None)
+
                 rs_raw = compute_rs_raw(df_sym)
                 if rs_raw is not None:
                     rs_scores[sym] = rs_raw
+
+                snap, h_rs = extract_stock_snapshot(df_sym)
+                if snap is not None:
+                    stock_stats[sym] = snap
+                    for wk, val in h_rs.items():
+                        rs_hist_raw[wk][sym] = val
 
                 comp_name = symbol_map.get(sym, "")
                 matched_any = False
@@ -931,6 +1707,11 @@ def main():
                     hr_candidates.append(hr_m)
                     matched_any = True
 
+                tr_m = analyze_tight_range(sym, comp_name, df_sym)
+                if tr_m:
+                    tr_candidates.append(tr_m)
+                    matched_any = True
+
                 if matched_any:
                     bars_map[sym] = build_bars(df_sym)
             except Exception:
@@ -939,17 +1720,19 @@ def main():
         time.sleep(SLEEP_BETWEEN_BATCHES)
 
     # Compute Universe-Wide 1-99 RS Rating percentile
-    rs_ratings: dict[str, int] = {}
-    if rs_scores:
-        ordered = sorted(rs_scores.keys(), key=lambda s: rs_scores[s])
-        total = len(ordered)
-        for rank, sym in enumerate(ordered):
-            pct = int(round((rank / max(1, total - 1)) * 98)) + 1
-            rs_ratings[sym] = max(1, min(99, pct))
+    rs_ratings = percentile_rank_map(rs_scores)
 
-    # Attach RS & Sort all 5 scanners
+    # Fetch or load cached Screener.in industry map
+    sector_map = load_or_fetch_sectors(set(symbols))
+    sym_to_sector: dict[str, str] = {}
+    for ind_name, info in sector_map.items():
+        for s in info.get("symbols", []):
+            sym_to_sector.setdefault(s, ind_name)
+
+    # Attach RS & Sector & Sort all 6 technical scanners
     for r in vf_results:
         r["rs_rating"] = rs_ratings.get(r["symbol"], 50)
+        r["sector"] = sym_to_sector.get(r["symbol"], "")
     vf_results.sort(key=lambda r: (-r["rs_rating"], r["days_ago"], -r["turnover_cr"]))
 
     vcp_results = []
@@ -957,16 +1740,19 @@ def main():
         rs = rs_ratings.get(r["symbol"], 0)
         if rs >= VCP_MIN_RS:
             r["rs_rating"] = rs
+            r["sector"] = sym_to_sector.get(r["symbol"], "")
             vcp_results.append(r)
     vcp_rank = {"BREAKOUT": 0, "PIVOT_READY": 1, "FORMING": 2}
     vcp_results.sort(key=lambda r: (vcp_rank[r["status"]], 0 if r.get("textbook") else 1, -r["rs_rating"], r["final_depth"]))
 
     for r in htf_results:
         r["rs_rating"] = rs_ratings.get(r["symbol"], 50)
+        r["sector"] = sym_to_sector.get(r["symbol"], "")
     htf_results.sort(key=lambda r: (vcp_rank[r["status"]], 0 if r.get("textbook") else 1, -r["pole_gain_pct"]))
 
     for r in ep_results:
         r["rs_rating"] = rs_ratings.get(r["symbol"], 50)
+        r["sector"] = sym_to_sector.get(r["symbol"], "")
     ep_rank = {"FRESH_EP": 0, "HOLDING_EP": 1, "EXTENDED_EP": 2}
     ep_results.sort(key=lambda r: (ep_rank[r["status"]], r["days_ago"], -r["ep_vol_mult"]))
 
@@ -975,13 +1761,45 @@ def main():
         rs = rs_ratings.get(r["symbol"], 0)
         if rs >= HR_MIN_RS:
             r["rs_rating"] = rs
+            r["sector"] = sym_to_sector.get(r["symbol"], "")
             hr_results.append(r)
     hr_rank = {"BREAKOUT": 0, "AT_RESISTANCE": 1, "APPROACHING": 2}
     hr_results.sort(key=lambda r: (hr_rank[r["status"]], -r["touches"], -r["rs_rating"]))
 
+    tr_results = []
+    for r in tr_candidates:
+        rs = rs_ratings.get(r["symbol"], 0)
+        if rs >= TR_MIN_RS:
+            r["rs_rating"] = rs
+            r["sector"] = sym_to_sector.get(r["symbol"], "")
+            tr_results.append(r)
+    tr_results.sort(key=lambda r: (-r["tf_count"], -r["rs_rating"], r["min_close_spread"]))
+
+    # Map every active setup ticker -> scanner tags for Top Sectors cross-linking
+    symbol_setups: dict[str, list[str]] = {}
+    for label, grp in (
+        ("VCP", vcp_results),
+        ("HTF", htf_results),
+        ("EP", ep_results),
+        ("HR", hr_results),
+        ("TR", tr_results),
+    ):
+        for r in grp:
+            symbol_setups.setdefault(r["symbol"], []).append(label)
+
+    # Compute Top Sectors Leaderboard (now + 1W/2W/3W rank delta)
+    sector_results = compute_sector_rankings(
+        sector_map=sector_map,
+        stock_stats=stock_stats,
+        rs_ratings=rs_ratings,
+        rs_hist_raw=rs_hist_raw,
+        symbol_setups=symbol_setups,
+        symbol_map=symbol_map,
+    )
+
     # Keep only bars for symbols present in final filtered outputs
     active_syms = set()
-    for grp in (vf_results, vcp_results, htf_results, ep_results, hr_results):
+    for grp in (vf_results, vcp_results, htf_results, ep_results, hr_results, tr_results):
         for r in grp:
             active_syms.add(r["symbol"])
     bars_map = {k: v for k, v in bars_map.items() if k in active_syms}
@@ -996,12 +1814,16 @@ def main():
         "htf_count": len(htf_results),
         "ep_count": len(ep_results),
         "hr_count": len(hr_results),
+        "tr_count": len(tr_results),
+        "sector_count": len(sector_results),
         "bars_map": bars_map,
         "results": vf_results,
         "vcp_results": vcp_results,
         "htf_results": htf_results,
         "ep_results": ep_results,
         "hr_results": hr_results,
+        "tr_results": tr_results,
+        "sector_results": sector_results,
     }
 
     with open("data.json", "w", encoding="utf-8") as f:
@@ -1009,7 +1831,8 @@ def main():
 
     print(
         f"Done. VF: {len(vf_results)} | VCP: {len(vcp_results)} | HTF: {len(htf_results)} | "
-        f"EP: {len(ep_results)} | HR: {len(hr_results)} | Shared bars: {len(bars_map)}"
+        f"EP: {len(ep_results)} | HR: {len(hr_results)} | TR: {len(tr_results)} | "
+        f"Sectors: {len(sector_results)} | Shared bars: {len(bars_map)}"
     )
 
 

@@ -1977,7 +1977,9 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       const card = document.createElement("article");
       card.className = "card";
       const isSaved = savedSet.has(row.symbol);
-      const chg = row.day_chg_pct ?? 0;
+      // Today's change from the last two bars (VF rows carry event-day change in day_chg_pct, not today's)
+      const _b = getBars(row), _n = _b.length;
+      const chg = (_n >= 2 && _b[_n - 2][4] > 0) ? ((_b[_n - 1][4] / _b[_n - 2][4]) - 1) * 100 : (row.day_chg_pct ?? 0);
       const chgSign = chg > 0 ? "+" : "";
       const tvUrl = `https://www.tradingview.com/chart/?symbol=NSE%3A${encodeURIComponent(row.symbol)}`;
       const scrUrl = `https://www.screener.in/company/${encodeURIComponent(row.symbol)}/consolidated/`;

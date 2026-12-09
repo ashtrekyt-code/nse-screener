@@ -36,7 +36,7 @@ VCP_MIN_RS = 70
 VCP_MIN_BASE_DAYS = 13
 VCP_MAX_BASE_DAYS = 90
 VCP_MIN_PRIOR_GAIN = 25.0
-VCP_SHOW_FRESH_BREAKOUTS = True   # False = hide every breakout from the VCP tab (pre-breakout setups only)
+VCP_READY_MAX_BELOW_PCT = 3.0    # PIVOT_READY = close within 0-3% below pivot; farther below (up to 12%) = FORMING
 
 HTF_MIN_POLE_GAIN = 75.0
 HTF_MAX_FLAG_DEPTH = 25.0
@@ -342,16 +342,15 @@ def analyze_vcp(symbol: str, name: str, df: pd.DataFrame) -> dict | None:
             last_ph = float(hs[pairs[-1][0]])
             pivot = last_ph if last_ph >= left_hi * 0.91 else left_hi
             dist_piv = ((cs[-1] - pivot) / pivot) * 100.0
-            if not (-12.0 <= dist_piv <= 7.5):
+            # Pre-breakout scan: the daily close must still be BELOW the pivot (anything at/above it is excluded).
+            if not (-12.0 <= dist_piv < 0.0):
                 continue
 
             today_vr = vs[-1] / v50s[-1] if v50s[-1] > 0 else 1.0
             is_bo = dist_piv >= -0.4 and today_vr >= 1.30 and cs[-1] > float(base_df["Open"].iloc[-1])
-            # Already broke out on an earlier day (closed above the pivot since the last peak)? Not a VCP any more.
+            # Closed above the pivot on any earlier day since the last peak? Already broke out -> not pre-breakout.
             lp = pairs[-1][0]
             if lp + 1 < len(cs) - 1 and float(np.max(cs[lp + 1 : -1])) > pivot * 1.002:
-                continue
-            if is_bo and not VCP_SHOW_FRESH_BREAKOUTS:
                 continue
             d_end = L - 1 if (is_bo and L >= 6) else L
             d_start = max(pairs[-1][0], d_end - 7) if d_end > max(pairs[-1][0], d_end - 7) else max(0, d_end - 4)
@@ -362,7 +361,7 @@ def analyze_vcp(symbol: str, name: str, df: pd.DataFrame) -> dict | None:
             if dry_r > 0.95 or m_vols[-1] > m_vols[0] * 1.08:
                 continue
 
-            status = "BREAKOUT" if is_bo else ("PIVOT_READY" if dist_piv >= -4.5 else "FORMING")
+            status = "PIVOT_READY" if dist_piv >= -VCP_READY_MAX_BELOW_PCT else "FORMING"
             is_tb = (
                 c_now > s50 and above_low >= 30.0 and prior_gain >= 30.0
                 and strict_no_cut and depths[-1] <= 8.5 and dry_r <= 0.78 and durs[-1] <= durs[0]
@@ -920,6 +919,7 @@ def compute_sector_rankings(
             "near_52wh_count": near_hi, "uptrend_count": in_up, "uptrend_pct": int(round((in_up / cnt) * 100.0)),
             "ret_1d": round(med_1d, 2), "ret_1w": round(med_1w, 2), "ret_1m": round(med_1m, 2),
             "avg_rs": int(round(avg_rs)), "snaps": snaps,
+            "up_today_pct": int(round(sum(1 for x in snaps if x[1]["ret_1d"] > 0) / cnt * 100.0)),
         }
 
     week_ranks, curr_data = {}, {}
@@ -972,6 +972,7 @@ def compute_sector_rankings(
             "near_52wh_count": m["near_52wh_count"], "uptrend_count": m["uptrend_count"],
             "uptrend_pct": up_pct, "support_level": sup_lvl, "support_text": sup_txt,
             "ret_1d": m["ret_1d"], "ret_1w": m["ret_1w"], "ret_1m": m["ret_1m"], "avg_rs": m["avg_rs"],
+            "up_today_pct": m["up_today_pct"],
             "setup_count": len(setups_list), "setup_stocks": setups_list, "leaders": leaders_list, "all_symbols": all_syms,
         })
     return out

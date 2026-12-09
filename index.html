@@ -474,6 +474,12 @@
 
     .chart-canvas-wrap { position: relative; width: 100%; height: 238px; cursor: crosshair; user-select: none; }
     .chart-canvas-wrap canvas { display: block; width: 100%; height: 100%; }
+    .sec-today-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+    .sec-today-lbl { font-size: .68rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-right: 2px; }
+    .sec-today-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border-hi); background: var(--surface-2); font-size: .72rem; font-weight: 600; color: var(--text); cursor: pointer; }
+    .sec-today-chip:hover { border-color: var(--muted); }
+    .sec-today-chip .pc { font-weight: 800; }
+    .sec-today-chip .br { color: var(--muted); font-weight: 600; font-size: .66rem; }
     .chart-zoom { position: absolute; top: 6px; left: 8px; display: flex; gap: 4px; opacity: 0; transition: opacity .15s; z-index: 3; }
     .chart-canvas-wrap:hover .chart-zoom, .chart-zoom:focus-within { opacity: 1; }
     .chart-zoom button { width: 24px; height: 22px; padding: 0; border-radius: 5px; border: 1px solid var(--border-hi); background: color-mix(in srgb, var(--surface-2) 88%, transparent); color: var(--text); font: 600 13px/1 "Montserrat", sans-serif; cursor: pointer; }
@@ -998,7 +1004,6 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       <div class="filter-bar hidden" id="vcpBar">
         <div class="segmented" id="vcpStatusTabs">
           <button class="seg-btn active" data-status="ALL">All VCP <span class="seg-cnt" id="vcp-all"></span></button>
-          <button class="seg-btn" data-status="BREAKOUT">Breakout <span class="seg-cnt" id="vcp-bo"></span></button>
           <button class="seg-btn" data-status="PIVOT_READY">Pivot Ready <span class="seg-cnt" id="vcp-pr"></span></button>
           <button class="seg-btn" data-status="FORMING">Forming <span class="seg-cnt" id="vcp-fm"></span></button>
           <button class="seg-btn" data-status="TEXTBOOK">Textbook <span class="seg-cnt" id="vcp-tb"></span></button>
@@ -1169,6 +1174,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
         <div class="segmented" id="secScopeTabs">
           <button class="seg-btn active" data-scope="TOP7">Top 7 <span class="seg-cnt" id="sec-top7"></span></button>
           <button class="seg-btn" data-scope="TOP15">Top 15 <span class="seg-cnt" id="sec-top15"></span></button>
+          <button class="seg-btn" data-scope="TODAY">Today 🔥 <span class="seg-cnt" id="sec-today"></span></button>
           <button class="seg-btn" data-scope="ALL">All Sectors <span class="seg-cnt" id="sec-all"></span></button>
           <button class="seg-btn" data-scope="SETUPS">With Setups <span class="seg-cnt" id="sec-setups"></span></button>
           <button class="seg-btn" data-scope="CLIMBERS">Climbers ▲ <span class="seg-cnt" id="sec-up"></span></button>
@@ -1215,6 +1221,9 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
     let hrStatus = "ALL";
     let trTfFilter = "ALL";
     let secScope = "TOP7";
+    const TODAY_MIN_STOCKS = 5;   // ignore tiny sectors (a 3-4 stock group can swing 8% on one name)
+    const TODAY_TOP_N = 10;
+    const todaySectors = (rows) => rows.filter(r => (r.count || 0) >= TODAY_MIN_STOCKS).sort((a, b) => b.ret_1d - a.ret_1d);
     let expandedSectors = new Set();
     let oneCol = false;
     let dataLoaded = false;
@@ -1989,7 +1998,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       // Controls (+ / − / reset)
       const zoomUi = document.createElement("div");
       zoomUi.className = "chart-zoom";
-      zoomUi.innerHTML = '<button type="button" data-z="in" title="Zoom in (Ctrl+scroll)">+</button><button type="button" data-z="out" title="Zoom out (Ctrl+scroll)">−</button><button type="button" data-z="reset" title="Reset (double-click)">⟲</button>';
+      zoomUi.innerHTML = '<button type="button" data-z="in" title="Zoom in (scroll up)">+</button><button type="button" data-z="out" title="Zoom out (scroll down)">−</button><button type="button" data-z="reset" title="Reset (double-click)">⟲</button>';
       zoomUi.addEventListener("mousedown", (e) => e.stopPropagation());
       zoomUi.addEventListener("mousemove", (e) => e.stopPropagation());
       zoomUi.addEventListener("dblclick", (e) => e.stopPropagation());
@@ -2003,9 +2012,8 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       });
       wrap.appendChild(zoomUi);
 
-      // Ctrl/Cmd + scroll (or trackpad pinch) zooms around the cursor; plain scroll still scrolls the page
+      // Scroll wheel over a chart zooms around the cursor (move the mouse off the chart to scroll the page)
       wrap.addEventListener("wheel", (e) => {
-        if (!(e.ctrlKey || e.metaKey)) return;
         e.preventDefault();
         zoomBy(e.deltaY < 0 ? 0.85 : 1 / 0.85, plotFrac(e.clientX));
       }, { passive: false });
@@ -2259,21 +2267,37 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
     function buildSectorSummaryBar(rows) {
       const wrap = document.createElement("div");
       wrap.className = "sec-summary";
+      const topToday = todaySectors((secRows || []).slice()).slice(0, 5);
+      const todayStripHtml = topToday.length ? `<div class="sec-today-strip"><span class="sec-today-lbl">Today's top</span>${topToday.map(r =>
+        `<span class="sec-today-chip" data-sector="${String(r.sector).replace(/"/g, "&quot;")}"><span>${r.sector}</span><span class="pc ${r.ret_1d >= 0 ? "up" : "down"}">${fmtRetSigned(r.ret_1d)}</span>${r.up_today_pct != null ? `<span class="br">${r.up_today_pct}% up</span>` : ""}</span>`).join("")}</div>` : "";
       const totalSetups = rows.reduce((acc, r) => acc + (r.setup_count || 0), 0);
-      const scopeTitle = secScope === "TOP7"
+      const scopeTitle = secScope === "TODAY"
+        ? "Today's Trending Sectors"
+        : secScope === "TOP7"
         ? "Top 7 Strongest Industries"
         : (secScope === "TOP15" ? "Top 15 Industries" : `${rows.length} Ranked NSE Industries`);
 
       wrap.innerHTML = `
         <div class="sec-sum-left">
           <div class="sec-sum-title">${scopeTitle}</div>
-          <div class="sec-sum-sub">Composite score of RS≥80 leaders, 52W high proximity, 50-SMA breadth & 1M return · ${totalSetups} stocks in active setups · Click any row to drill down</div>
+          <div class="sec-sum-sub">${secScope === "TODAY"
+            ? `Ranked by today's median stock return in each industry (min ${TODAY_MIN_STOCKS} liquid stocks) · ${totalSetups} stocks in active setups · Click any row to drill down`
+            : `Composite score of RS≥80 leaders, 52W high proximity, 50-SMA breadth & 1M return · ${totalSetups} stocks in active setups · Click any row to drill down`}</div>
+          ${todayStripHtml}
         </div>
         <div class="sec-sum-actions">
           <button type="button" class="action-btn" id="copyTopSecNamesBtn">Copy Sector Names</button>
           <button type="button" class="action-btn" id="copyTopSecLeadersBtn">Copy Leaders (TV)</button>
         </div>
       `;
+
+      wrap.querySelectorAll(".sec-today-chip").forEach(ch => ch.addEventListener("click", () => {
+        const input = document.getElementById("secSearch");
+        secScope = "ALL";
+        document.querySelectorAll("#secScopeTabs .seg-btn").forEach(b => b.classList.toggle("active", b.dataset.scope === "ALL"));
+        input.value = ch.dataset.sector;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }));
 
       wrap.querySelector("#copyTopSecNamesBtn").addEventListener("click", () => {
         const txt = rows.map(r => `${r.rank}. ${r.sector} (Score ${r.score})`).join("\n");
@@ -2532,7 +2556,6 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
 
       const vcpB = getVcpBase();
       document.getElementById("vcp-all").textContent = vcpB.length;
-      document.getElementById("vcp-bo").textContent = vcpB.filter(r => r.status === "BREAKOUT").length;
       document.getElementById("vcp-pr").textContent = vcpB.filter(r => r.status === "PIVOT_READY").length;
       document.getElementById("vcp-fm").textContent = vcpB.filter(r => r.status === "FORMING").length;
       document.getElementById("vcp-tb").textContent = vcpB.filter(r => r.textbook).length;
@@ -2574,6 +2597,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       document.getElementById("sec-top15").textContent = Math.min(15, secB.length);
       document.getElementById("sec-all").textContent = secB.length;
       document.getElementById("sec-setups").textContent = secB.filter(r => (r.setup_count || 0) > 0).length;
+      document.getElementById("sec-today").textContent = Math.min(TODAY_TOP_N, todaySectors(secB.slice()).length);
       document.getElementById("sec-up").textContent = secB.filter(r => (r.rank_delta || 0) >= 3).length;
     }
 
@@ -2678,7 +2702,8 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
           if (s === "ret_1d") return b.ret_1d - a.ret_1d;
           return (b.setup_count || 0) - (a.setup_count || 0) || a.rank - b.rank;
         });
-        if (secScope === "TOP7") filteredRows = list.slice(0, 7);
+        if (secScope === "TODAY") filteredRows = todaySectors(list.slice()).slice(0, TODAY_TOP_N);
+        else if (secScope === "TOP7") filteredRows = list.slice(0, 7);
         else if (secScope === "TOP15") filteredRows = list.slice(0, 15);
         else if (secScope === "SETUPS") filteredRows = list.filter(r => (r.setup_count || 0) > 0);
         else if (secScope === "CLIMBERS") filteredRows = list.filter(r => (r.rank_delta || 0) >= 3);

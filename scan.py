@@ -36,6 +36,7 @@ VCP_MIN_RS = 70
 VCP_MIN_BASE_DAYS = 13
 VCP_MAX_BASE_DAYS = 90
 VCP_MIN_PRIOR_GAIN = 25.0
+VCP_SHOW_FRESH_BREAKOUTS = True   # False = hide every breakout from the VCP tab (pre-breakout setups only)
 
 HTF_MIN_POLE_GAIN = 75.0
 HTF_MAX_FLAG_DEPTH = 25.0
@@ -346,6 +347,12 @@ def analyze_vcp(symbol: str, name: str, df: pd.DataFrame) -> dict | None:
 
             today_vr = vs[-1] / v50s[-1] if v50s[-1] > 0 else 1.0
             is_bo = dist_piv >= -0.4 and today_vr >= 1.30 and cs[-1] > float(base_df["Open"].iloc[-1])
+            # Already broke out on an earlier day (closed above the pivot since the last peak)? Not a VCP any more.
+            lp = pairs[-1][0]
+            if lp + 1 < len(cs) - 1 and float(np.max(cs[lp + 1 : -1])) > pivot * 1.002:
+                continue
+            if is_bo and not VCP_SHOW_FRESH_BREAKOUTS:
+                continue
             d_end = L - 1 if (is_bo and L >= 6) else L
             d_start = max(pairs[-1][0], d_end - 7) if d_end > max(pairs[-1][0], d_end - 7) else max(0, d_end - 4)
             d_v50 = float(np.mean(v50s[d_start:d_end]))

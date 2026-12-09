@@ -40,5 +40,6 @@ jobs:
           else
             git commit -m "Update fundamentals"
             git pull --rebase
+            git pull --rebase -X theirs origin main
             git push
           fi

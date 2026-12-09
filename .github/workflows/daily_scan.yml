@@ -1,34 +1,52 @@
-name: Daily NSE Volume Footprint Scan
+name: NSE scan
 
 on:
   schedule:
-    - cron: "30 11 * * 1-5" # 5:00 PM IST, Mon-Fri
+    - cron: "30 15 * * 1-5"   # 21:00 IST, after Yahoo has the day's candle
+    - cron: "30 1 * * 2-6"    # 07:00 IST backstop (no commit if nothing changed)
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: nse-scan
+  cancel-in-progress: false
+
 jobs:
   scan:
     runs-on: ubuntu-latest
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
 
-      - name: Install dependencies
-        run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt
 
-      - name: Run Volume Footprint Scanner
-        run: python scan.py
+      - name: Scan (waits and retries while Yahoo's latest candle lags)
+        run: |
+          for i in 1 2 3; do
+            python scan.py --strict && exit 0
+            code=$?
+            if [ "$code" -ne 3 ]; then exit "$code"; fi
+            echo "Latest candle not published yet (attempt $i). Waiting 20 min..."
+            sleep 1200
+          done
+          python scan.py   # final attempt without --strict (covers market holidays)
 
-      - name: Commit updated data.json
+      - name: Commit results
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data.json
-[ -f sectors.json ] && git add sectors.json || true
-          git diff --staged --quiet || git commit -m "Update NSE volume footprint scan"
-          git push
+          if [ -f sectors.json ]; then git add sectors.json; fi
+          if git diff --staged --quiet; then
+            echo "No changes"
+          else
+            git commit -m "Update NSE scans"
+            git push
+          fi

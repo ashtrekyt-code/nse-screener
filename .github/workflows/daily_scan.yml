@@ -38,12 +38,17 @@ jobs:
           done
           python scan.py   # final attempt without --strict (covers market holidays)
 
+      - name: Fundamentals (Screener.in, up to 700 companies per run)
+        continue-on-error: true   # if Screener fails, the scan results still get saved
+        run: python fundamentals.py
+
       - name: Commit results
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data.json
           if [ -f sectors.json ]; then git add sectors.json; fi
+          if [ -d fund ]; then git add fund; fi
           if git diff --staged --quiet; then
             echo "No changes"
           else

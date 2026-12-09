@@ -917,6 +917,58 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
 /* Scrollbars */
 *{scrollbar-width:thin;scrollbar-color:var(--border-hi) transparent}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ===== FUNDAMENTALS TAB ===== */
+.fund-panel{display:flex;flex-direction:column;gap:14px}
+.fund-search-wrap{position:relative;max-width:640px}
+.fund-search-wrap input{width:100%;padding:12px 14px;font-size:14px;border-radius:12px}
+.fund-suggest{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 6px);background:var(--surface);border:1px solid var(--border-hi);border-radius:12px;box-shadow:var(--shadow);max-height:380px;overflow:auto;padding:4px}
+.fund-sg{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:0;color:var(--text);padding:8px 10px;border-radius:8px;cursor:pointer;font:inherit;font-size:13px}
+.fund-sg:hover,.fund-sg.on{background:var(--gold-soft)}
+.fund-sg b{min-width:92px;font-weight:700;letter-spacing:.01em}
+.fund-sg span{color:var(--text-2);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fund-sg i{font-style:normal;color:var(--muted);font-size:11px}
+.fund-sg-none{padding:12px;color:var(--muted);font-size:13px}
+.fund-empty,.fund-msg{background:var(--surface);border:1px dashed var(--border-hi);border-radius:14px;padding:34px 22px;color:var(--muted);text-align:center;font-size:13.5px;line-height:1.6}
+.fund-msg a{color:var(--gold)}
+.fund-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 18px}
+.fund-head{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;justify-content:space-between}
+.fund-title{font-size:21px;font-weight:800;letter-spacing:-.02em;margin:0}
+.fund-sub{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;align-items:center}
+.fund-chip{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);color:var(--text-2)}
+.fund-chip.gold{background:var(--gold-soft);color:var(--gold);border-color:transparent}
+.fund-links{display:flex;gap:6px;flex-wrap:wrap}
+.fund-ratios{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-top:14px}
+.fund-ratio{background:var(--surface);padding:10px 12px}
+.fund-ratio small{display:block;color:var(--muted);font-size:11px;font-weight:600;margin-bottom:3px}
+.fund-ratio strong{font-size:14px;font-weight:700}
+.fund-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.fund-card h3{margin:0 0 9px;font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.fund-card ul{margin:0;padding-left:18px;font-size:13px;line-height:1.65;color:var(--text-2)}
+.fund-pro h3{color:var(--up)}.fund-con h3{color:var(--down)}
+.fund-about{font-size:13px;line-height:1.7;color:var(--text-2);margin:0}
+.fund-growth{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.fund-growth table{width:100%;border-collapse:collapse;font-size:12.5px}
+.fund-growth th{text-align:left;font-size:11.5px;color:var(--gold);padding-bottom:5px}
+.fund-growth td{padding:3px 0;color:var(--text-2)}.fund-growth td:last-child{text-align:right;font-weight:700;color:var(--text)}
+.fund-tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px}
+.fund-tabs .seg-btn{white-space:nowrap}
+.fund-tools{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;font-size:11.5px;color:var(--muted)}
+.fund-chart{width:100%;height:auto;display:block;color:var(--muted);margin-bottom:6px}
+.fund-legend{display:flex;gap:14px;font-size:12px;color:var(--text-2);margin-bottom:4px;flex-wrap:wrap}
+.fund-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.fund-tbl-wrap{overflow:auto;border:1px solid var(--border);border-radius:10px;max-height:560px}
+.fund-tbl{border-collapse:separate;border-spacing:0;width:100%;font-size:12.5px;white-space:nowrap}
+.fund-tbl th,.fund-tbl td{padding:7px 12px;text-align:right;border-bottom:1px solid var(--border)}
+.fund-tbl thead th{position:sticky;top:0;background:var(--surface-2);color:var(--muted);font-weight:700;z-index:2}
+.fund-tbl tbody th{position:sticky;left:0;background:var(--surface);text-align:left;font-weight:600;color:var(--text);z-index:1;min-width:160px}
+.fund-tbl thead th:first-child{left:0;z-index:3;text-align:left}
+.fund-tbl tbody tr{cursor:pointer}
+.fund-tbl tbody tr:hover td,.fund-tbl tbody tr:hover th{background:var(--gold-soft)}
+.fund-tbl tbody tr.sel td,.fund-tbl tbody tr.sel th{background:var(--gold-soft)}
+.fund-tbl td.neg{color:var(--down)}
+.fund-note{font-size:11px;color:var(--muted);margin-top:10px}
+@media (max-width:760px){.fund-two{grid-template-columns:1fr}.fund-title{font-size:18px}}
 </style>
 </head>
 <body>
@@ -936,6 +988,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
             <button class="mode-btn" data-mode="HR">Horizontal Res <span class="mode-cnt" id="m-hr">-</span></button>
             <button class="mode-btn" data-mode="TR">Tight Range <span class="mode-cnt" id="m-tr">-</span></button>
             <button class="mode-btn" data-mode="SEC">Top Sectors <span class="mode-cnt" id="m-sec">-</span></button>
+            <button class="mode-btn" data-mode="FUND">Fundamentals</button>
           </div>
         </div>
         <div class="nav-right">
@@ -1202,6 +1255,13 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
     <div class="more-wrap" id="moreWrap" style="display:none">
       <button type="button" class="more-btn" id="moreBtn">Load more</button>
     </div>
+    <section class="fund-panel hidden" id="fundPanel">
+      <div class="fund-search-wrap">
+        <input type="search" id="fundSearch" placeholder="Search any company or NSE symbol, e.g. TAC, Sasken, Quick Heal…" autocomplete="off" spellcheck="false" />
+        <div class="fund-suggest hidden" id="fundSuggest"></div>
+      </div>
+      <div id="fundBody"><div class="fund-empty">Search a company above to see its key ratios, quarterly results, P&amp;L, balance sheet, cash flow and shareholding — the same data you get on Screener.<br/>You can also hit the <strong>FUND</strong> button on any scanner card.</div></div>
+    </section>
   </main>
 
   <div class="toast" id="toast"></div>
@@ -2123,6 +2183,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
             <button type="button" class="action-btn save-btn ${isSaved ? "saved" : ""}">${isSaved ? "★ Saved" : "☆ Save"}</button>
             <a class="action-btn" href="${tvUrl}" target="_blank" rel="noopener">TV ↗</a>
             <a class="action-btn" href="${scrUrl}" target="_blank" rel="noopener">SCR ↗</a>
+            <button type="button" class="action-btn" data-fund="${row.symbol}">FUND</button>
           </div>
         </div>
       `;
@@ -2350,6 +2411,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
             <td>
               <a class="action-btn" href="${tv}" target="_blank" rel="noopener" style="padding:2px 6px">TV ↗</a>
               <a class="action-btn" href="${scr}" target="_blank" rel="noopener" style="padding:2px 6px;margin-left:3px">SCR ↗</a>
+              <button type="button" class="action-btn" data-fund="${st.symbol}" style="padding:2px 6px;margin-left:3px">FUND</button>
             </td>
           </tr>
         `;
@@ -2612,6 +2674,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
     }
 
     function render(resetPage = true) {
+      if (activeMode === "FUND") return;
       if (resetPage) visibleCount = PAGE_SIZE;
       updateCounts();
 
@@ -3108,6 +3171,10 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
         Object.entries(MODE_BARS).forEach(([m, barId]) => {
           document.getElementById(barId).classList.toggle("hidden", m !== activeMode);
         });
+        const isFund = activeMode === "FUND";
+        ["grid", "moreWrap", "copySplit", "layoutBtn"].forEach(id => document.getElementById(id).classList.toggle("hidden", isFund));
+        document.getElementById("fundPanel").classList.toggle("hidden", !isFund);
+        if (isFund) { loadFundIndex(); document.getElementById("fundSearch").focus(); return; }
         render(true);
       });
     });
@@ -3193,6 +3260,251 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       document.fonts.ready.then(() => redrawAllCharts());
     }
 
+
+    // ================= FUNDAMENTALS TAB =================
+    const FUND_TABS = [["quarters", "Quarterly Results"], ["pnl", "Profit & Loss"], ["bs", "Balance Sheet"], ["cf", "Cash Flow"], ["ratios", "Ratios"], ["sh", "Shareholding"]];
+    let fundIndex = null, fundSym = null, fundData = null, fundTab = "quarters", fundShMode = "sh_q", fundReq = 0;
+    const fundCache = {}, fundSel = {};
+    const fEsc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const fNum = s => { const v = parseFloat(String(s ?? "").replace(/[,%₹\s]/g, "")); return Number.isFinite(v) ? v : null; };
+    const fFmt = v => { const a = Math.abs(v); return v.toLocaleString("en-IN", { maximumFractionDigits: a >= 100 ? 0 : 1 }); };
+
+    async function loadFundIndex() {
+      if (fundIndex) return fundIndex;
+      const map = new Map();
+      const add = (s, n, sec, has) => {
+        if (!s) return;
+        const o = map.get(s) || { s, n: "", sec: "", has: false };
+        if (n && !o.n) o.n = n;
+        if (sec && !o.sec) o.sec = sec;
+        if (has) o.has = true;
+        map.set(s, o);
+      };
+      [vfRows, vcpRows, htfRows, epRows, hrRows, trRows].forEach(arr => arr.forEach(r => add(r.symbol, r.name, r.sector, false)));
+      secRows.forEach(sec => (sec.leaders || []).concat(sec.setup_stocks || []).forEach(r => add(r.symbol, r.name, sec.sector, false)));
+      try {
+        const res = await fetch("./fund/index.json?t=" + Date.now());
+        if (res.ok) {
+          const j = await res.json();
+          (j.items || []).forEach(([s, n, sec]) => add(s, n, sec, true));
+        }
+      } catch (_) { /* fund/ not published yet */ }
+      fundIndex = [...map.values()];
+      return fundIndex;
+    }
+
+    function fundSearchResults(q) {
+      q = q.trim().toUpperCase();
+      if (!q) return [];
+      const scored = [];
+      for (const o of fundIndex || []) {
+        const n = (o.n || "").toUpperCase();
+        let sc = 0;
+        if (o.s === q) sc = 100;
+        else if (o.s.startsWith(q)) sc = 80;
+        else if (n.startsWith(q)) sc = 70;
+        else if (n.split(/[\s&.,()-]+/).some(w => w.startsWith(q))) sc = 55;
+        else if (o.s.includes(q)) sc = 40;
+        else if (n.includes(q)) sc = 30;
+        if (sc) scored.push([sc + (o.has ? 5 : 0), o]);
+      }
+      scored.sort((a, b) => b[0] - a[0] || a[1].s.localeCompare(b[1].s));
+      return scored.slice(0, 12).map(x => x[1]);
+    }
+
+    let fundSgIdx = -1, fundSgList = [];
+    function renderFundSuggest() {
+      const box = document.getElementById("fundSuggest");
+      const q = document.getElementById("fundSearch").value;
+      fundSgList = fundSearchResults(q);
+      if (!q.trim()) { box.classList.add("hidden"); return; }
+      box.innerHTML = fundSgList.length
+        ? fundSgList.map((o, i) => `<button type="button" class="fund-sg ${i === fundSgIdx ? "on" : ""}" data-sym="${fEsc(o.s)}"><b>${fEsc(o.s)}</b><span>${fEsc(o.n)}</span><i>${fEsc(o.sec || "")}</i></button>`).join("")
+        : `<div class="fund-sg-none">No match for “${fEsc(q)}”. Press Enter to try it as an NSE symbol.</div>`;
+      box.classList.remove("hidden");
+    }
+
+    async function openFund(sym) {
+      sym = String(sym || "").trim().toUpperCase();
+      if (!sym) return;
+      const btn = document.querySelector('#modeSwitch .mode-btn[data-mode="FUND"]');
+      if (activeMode !== "FUND") btn.click();
+      await loadFundIndex();
+      document.getElementById("fundSearch").value = sym;
+      document.getElementById("fundSuggest").classList.add("hidden");
+      fundSym = sym;
+      const body = document.getElementById("fundBody");
+      const my = ++fundReq;
+      body.innerHTML = `<div class="fund-empty">Loading ${fEsc(sym)} fundamentals…</div>`;
+      let d = fundCache[sym];
+      if (!d) {
+        try {
+          const res = await fetch(`./fund/${encodeURIComponent(sym)}.json?t=${Date.now()}`);
+          if (res.ok) d = await res.json();
+        } catch (_) { /* handled below */ }
+        if (d && !d.missing) fundCache[sym] = d;
+      }
+      if (my !== fundReq) return;
+      if (!d || d.missing) {
+        const scr = `https://www.screener.in/company/${encodeURIComponent(sym)}/`;
+        body.innerHTML = `<div class="fund-msg"><strong>${fEsc(sym)}</strong>: no fundamentals saved yet.<br/>Run <code>python fundamentals.py ${fEsc(sym)}</code> (or the GitHub Action) to fetch it, or open it on <a href="${scr}" target="_blank" rel="noopener">Screener ↗</a>.</div>`;
+        return;
+      }
+      fundData = d;
+      fundTab = "quarters";
+      try { history.replaceState(null, "", "#fund=" + encodeURIComponent(sym)); } catch (_) { /* file:// */ }
+      renderFund();
+    }
+
+    function fundRsChip(sym) {
+      for (const arr of [vfRows, vcpRows, htfRows, epRows, hrRows, trRows]) {
+        const r = arr.find(x => x.symbol === sym && x.rs_rating != null);
+        if (r) return `<span class="fund-chip gold">RS ${r.rs_rating}</span>`;
+      }
+      return "";
+    }
+
+    function fundBars(cols, series) {
+      const W = 900, H = 230, L = 50, R = 12, T = 18, B = 30;
+      const all = series.flatMap(s => s.vals).filter(v => v != null);
+      if (!all.length) return `<div class="fund-note">No numeric data to chart for this row.</div>`;
+      let mx = Math.max(0, ...all), mn = Math.min(0, ...all);
+      if (mx === mn) mx = mn + 1;
+      const y = v => T + ((mx - v) / (mx - mn)) * (H - T - B);
+      const n = cols.length, gw = (W - L - R) / n, bw = Math.min(34, (gw * 0.72) / series.length);
+      const step = n > 16 ? Math.ceil(n / 12) : 1;
+      let g = `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="currentColor" stroke-opacity=".35"/>`;
+      g += `<text x="${L - 6}" y="${T + 4}" text-anchor="end" font-size="10" fill="currentColor">${fFmt(mx)}</text>`;
+      if (mn < 0) g += `<text x="${L - 6}" y="${H - B}" text-anchor="end" font-size="10" fill="currentColor">${fFmt(mn)}</text>`;
+      cols.forEach((c, i) => {
+        const cx = L + gw * i + gw / 2;
+        if (i % step === 0) g += `<text x="${cx}" y="${H - 9}" text-anchor="middle" font-size="10" fill="currentColor">${fEsc(c)}</text>`;
+        series.forEach((s, k) => {
+          const v = s.vals[i];
+          if (v == null) return;
+          const x = cx - (bw * series.length) / 2 + bw * k;
+          const y0 = y(0), y1 = y(v);
+          g += `<rect x="${x.toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${(bw - 2).toFixed(1)}" height="${Math.max(1, Math.abs(y1 - y0)).toFixed(1)}" rx="2" fill="${s.color}" opacity="${v < 0 ? 0.55 : 1}"/>`;
+          if (n <= 14) g += `<text x="${(x + (bw - 2) / 2).toFixed(1)}" y="${(v >= 0 ? y1 - 4 : y1 + 11).toFixed(1)}" text-anchor="middle" font-size="9.5" fill="currentColor">${fFmt(v)}</text>`;
+        });
+      });
+      return `<svg class="fund-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Bar chart">${g}</svg>`;
+    }
+
+    function fundTableObj() {
+      if (!fundData) return null;
+      return fundTab === "sh" ? (fundData[fundShMode] || fundData.sh_q || fundData.sh_y) : fundData[fundTab];
+    }
+
+    function fundDefaultSel(t) {
+      const find = re => t.rows.findIndex(r => re.test(r[0]));
+      if (fundTab === "quarters" || fundTab === "pnl") {
+        const a = find(/^sales|^revenue/i), b = find(/^net profit/i);
+        const out = [a, b].filter(i => i >= 0);
+        if (out.length) return out;
+      }
+      return [0];
+    }
+
+    function renderFund() {
+      const d = fundData, body = document.getElementById("fundBody");
+      if (!d) return;
+      const tv = `https://www.tradingview.com/chart/?symbol=NSE%3A${encodeURIComponent(d.symbol)}`;
+      const scr = d.url || `https://www.screener.in/company/${encodeURIComponent(d.symbol)}/`;
+      let h = `<div class="fund-card"><div class="fund-head"><div>
+        <h2 class="fund-title">${fEsc(d.name)}</h2>
+        <div class="fund-sub"><span class="fund-chip">NSE: ${fEsc(d.symbol)}</span>${fundRsChip(d.symbol)}${(d.tags || []).map(t => `<span class="fund-chip">${fEsc(t)}</span>`).join("")}</div>
+        </div><div class="fund-links"><a class="action-btn" href="${tv}" target="_blank" rel="noopener">TV ↗</a><a class="action-btn" href="${scr}" target="_blank" rel="noopener">Screener ↗</a></div></div>`;
+      if ((d.ratios_top || []).length) h += `<div class="fund-ratios">${d.ratios_top.map(([k, v]) => `<div class="fund-ratio"><small>${fEsc(k)}</small><strong>${fEsc(v || "—")}</strong></div>`).join("")}</div>`;
+      h += `<div class="fund-note">${fEsc(d.basis || "")}${d.basis ? " · " : ""}Fetched ${fEsc(d.updated || "")} from Screener.in</div></div>`;
+
+      if ((d.pros || []).length || (d.cons || []).length) {
+        h += `<div class="fund-two">
+          <div class="fund-card fund-pro"><h3>Pros</h3>${d.pros.length ? `<ul>${d.pros.map(x => `<li>${fEsc(x)}</li>`).join("")}</ul>` : `<div class="fund-note">None flagged.</div>`}</div>
+          <div class="fund-card fund-con"><h3>Cons</h3>${d.cons.length ? `<ul>${d.cons.map(x => `<li>${fEsc(x)}</li>`).join("")}</ul>` : `<div class="fund-note">None flagged.</div>`}</div></div>`;
+      }
+      if (d.about) h += `<div class="fund-card"><h3>About</h3><p class="fund-about">${fEsc(d.about)}</p></div>`;
+      if ((d.growth || []).length) h += `<div class="fund-card"><h3>Growth &amp; returns</h3><div class="fund-growth">${d.growth.map(g => `<table><tr><th colspan="2">${fEsc(g.title)}</th></tr>${g.items.map(([k, v]) => `<tr><td>${fEsc(k)}</td><td>${fEsc(v)}</td></tr>`).join("")}</table>`).join("")}</div></div>`;
+
+      const tabs = FUND_TABS.filter(([k]) => k === "sh" ? (d.sh_q || d.sh_y) : d[k]);
+      if (tabs.length && !tabs.some(([k]) => k === fundTab)) fundTab = tabs[0][0];
+      h += `<div class="fund-card"><div class="fund-tabs segmented" id="fundTabs">${tabs.map(([k, l]) => `<button type="button" class="seg-btn ${k === fundTab ? "active" : ""}" data-tab="${k}">${l}</button>`).join("")}</div><div id="fundTabBody"></div></div>`;
+      body.innerHTML = h;
+      renderFundTab();
+    }
+
+    function renderFundTab() {
+      const host = document.getElementById("fundTabBody");
+      const t = fundTableObj();
+      if (!host) return;
+      if (!t) { host.innerHTML = `<div class="fund-note">No data for this section.</div>`; return; }
+      const key = fundSym + "|" + fundTab + (fundTab === "sh" ? fundShMode : "");
+      const sel = fundSel[key] || (fundSel[key] = fundDefaultSel(t));
+      const colors = ["var(--ema)", "var(--up)", "var(--hvq)"];
+      const series = sel.map((ri, k) => ({ name: t.rows[ri][0], vals: t.rows[ri].slice(1).map(fNum), color: colors[k % colors.length] }));
+      let h = "";
+      if (fundTab === "sh") {
+        h += `<div class="fund-tools"><div class="segmented" id="fundShTabs"><button type="button" class="seg-btn ${fundShMode === "sh_q" ? "active" : ""}" data-sh="sh_q">Quarterly</button><button type="button" class="seg-btn ${fundShMode === "sh_y" ? "active" : ""}" data-sh="sh_y">Yearly</button></div></div>`;
+      }
+      h += `<div class="fund-legend">${series.map(s => `<span><i style="background:${s.color}"></i>${fEsc(s.name)}</span>`).join("")}<span style="color:var(--muted)">Click a row to chart it (shift-click to compare up to 3)</span></div>`;
+      h += fundBars(t.cols, series);
+      h += `<div class="fund-tbl-wrap"><table class="fund-tbl"><thead><tr><th></th>${t.cols.map(c => `<th>${fEsc(c)}</th>`).join("")}</tr></thead><tbody>`;
+      t.rows.forEach((r, i) => {
+        h += `<tr data-r="${i}" class="${sel.includes(i) ? "sel" : ""}"><th>${fEsc(r[0])}</th>${r.slice(1).map(v => `<td class="${String(v).trim().startsWith("-") ? "neg" : ""}">${fEsc(v || "")}</td>`).join("")}</tr>`;
+      });
+      h += `</tbody></table></div>`;
+      host.innerHTML = h;
+    }
+
+    (function bindFund() {
+      const input = document.getElementById("fundSearch"), box = document.getElementById("fundSuggest"), body = document.getElementById("fundBody");
+      input.addEventListener("input", async () => { await loadFundIndex(); fundSgIdx = -1; renderFundSuggest(); });
+      input.addEventListener("focus", async () => { await loadFundIndex(); if (input.value.trim()) renderFundSuggest(); });
+      input.addEventListener("keydown", e => {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          if (!fundSgList.length) return;
+          e.preventDefault();
+          fundSgIdx = (fundSgIdx + (e.key === "ArrowDown" ? 1 : -1) + fundSgList.length) % fundSgList.length;
+          renderFundSuggest();
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          const pick = fundSgList[fundSgIdx >= 0 ? fundSgIdx : 0];
+          openFund(pick ? pick.s : input.value);
+        } else if (e.key === "Escape") {
+          box.classList.add("hidden");
+        }
+      });
+      box.addEventListener("mousedown", e => {
+        const b = e.target.closest(".fund-sg");
+        if (b) { e.preventDefault(); openFund(b.dataset.sym); }
+      });
+      document.addEventListener("click", e => {
+        if (!e.target.closest(".fund-search-wrap")) box.classList.add("hidden");
+        const f = e.target.closest("[data-fund]");
+        if (f) { e.preventDefault(); openFund(f.dataset.fund); }
+      });
+      body.addEventListener("click", e => {
+        const tab = e.target.closest("#fundTabs .seg-btn");
+        if (tab) { fundTab = tab.dataset.tab; renderFund(); return; }
+        const sh = e.target.closest("#fundShTabs .seg-btn");
+        if (sh) { fundShMode = sh.dataset.sh; renderFundTab(); return; }
+        const tr = e.target.closest(".fund-tbl tbody tr");
+        if (tr) {
+          const t = fundTableObj();
+          const key = fundSym + "|" + fundTab + (fundTab === "sh" ? fundShMode : "");
+          const i = Number(tr.dataset.r), cur = fundSel[key] || fundDefaultSel(t);
+          fundSel[key] = e.shiftKey ? (cur.includes(i) ? cur.filter(x => x !== i) : cur.concat(i).slice(-3)) : [i];
+          if (!fundSel[key].length) fundSel[key] = [i];
+          renderFundTab();
+        }
+      });
+    })();
+
+    function fundFromHash() {
+      const m = /^#fund=(.+)$/.exec(location.hash || "");
+      if (m) openFund(decodeURIComponent(m[1]));
+    }
+
     async function init() {
       try {
         const res = await fetch("./data.json?t=" + Date.now());
@@ -3203,6 +3515,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
         document.getElementById("meta").textContent = "Preview Mode";
         render(true);
       }
+      fundFromHash();
     }
 
     init();

@@ -63,6 +63,22 @@ SECTOR_MIN_TURNOVER_CR = 0.5
 SCREENER_MIN_COMPANIES = 4
 SCREENER_REQUEST_DELAY = 0.45
 
+# Hand-curated sectors, merged on top of the Screener/sectors.csv map.
+# {sector name: {NSE symbol: company name}}. Symbols missing from the NSE equity
+# list (e.g. SME-board stocks like TAC / TECHD) are added to the scan universe automatically.
+CUSTOM_SECTORS: dict[str, dict[str, str]] = {
+    "Cybersecurity": {
+        "SASKEN": "Sasken Technologies Limited",
+        "EXPLEOSOL": "Expleo Solutions Limited",
+        "QUICKHEAL": "Quick Heal Technologies Limited",
+        "RSSOFTWARE": "R. S. Software (India) Limited",
+        "SECURKLOUD": "SecureKloud Technologies Limited",
+        "TAC": "TAC Infosec Limited",
+        "TECHD": "TechD Cybersecurity Limited",
+        "SAKSOFT": "Saksoft Limited",
+    },
+}
+
 CHART_DAYS = 180
 BATCH_SIZE = 50
 SLEEP_BETWEEN_BATCHES = 1.5
@@ -981,6 +997,9 @@ def compute_sector_rankings(
 # ---------------- MAIN PIPELINE ----------------
 def main():
     symbol_map = fetch_nse_symbols()
+    for _members in CUSTOM_SECTORS.values():
+        for _sym, _nm in _members.items():
+            symbol_map.setdefault(_sym, _nm)
     symbols = list(symbol_map.keys())
 
     vf_res, vcp_cand, htf_res, ep_res, hr_cand, tr_cand = [], [], [], [], [], []
@@ -1050,6 +1069,12 @@ def main():
     rs_ratings = percentile_rank_map(rs_scores)
     sector_map = load_or_fetch_sectors(set(symbols))
     sym_to_sec = {s: ind for ind, info in sector_map.items() for s in info.get("symbols", [])}
+    for cust_name, members in CUSTOM_SECTORS.items():
+        syms = [m for m in members if m in symbol_map]
+        sector_map[cust_name] = {"url": "", "symbols": syms}
+        for m in syms:
+            sym_to_sec.setdefault(m, cust_name)  # keep a stock's Screener industry label if it has one
+        print(f"Custom sector '{cust_name}': {len(syms)} symbols")
 
     def enrich(rows: list[dict], min_rs: int = 0) -> list[dict]:
         kept = []

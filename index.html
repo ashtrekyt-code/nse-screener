@@ -474,6 +474,10 @@
 
     .chart-canvas-wrap { position: relative; width: 100%; height: 238px; cursor: crosshair; user-select: none; }
     .chart-canvas-wrap canvas { display: block; width: 100%; height: 100%; }
+    .chart-zoom { position: absolute; top: 6px; left: 8px; display: flex; gap: 4px; opacity: 0; transition: opacity .15s; z-index: 3; }
+    .chart-canvas-wrap:hover .chart-zoom, .chart-zoom:focus-within { opacity: 1; }
+    .chart-zoom button { width: 24px; height: 22px; padding: 0; border-radius: 5px; border: 1px solid var(--border-hi); background: color-mix(in srgb, var(--surface-2) 88%, transparent); color: var(--text); font: 600 13px/1 "Montserrat", sans-serif; cursor: pointer; }
+    .chart-zoom button:hover { border-color: var(--muted); }
     .chart-fallback {
       height: 100%;
       display: grid;
@@ -1433,8 +1437,8 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
     }
 
     function attachChart(wrap, tapeEl, row, mode, activeTrTfGetter) {
-      const bars = getBars(row);
-      if (!bars || bars.length < 5) {
+      const allBars = getBars(row);
+      if (!allBars || allBars.length < 5) {
         wrap.innerHTML = `<div class="chart-fallback">Chart candles missing in data.json.<br/>Run the GitHub Action workflow once.</div>`;
         return;
       }
@@ -1443,11 +1447,23 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       wrap.innerHTML = "";
       wrap.appendChild(canvas);
 
-      const { avgVol, ema20 } = computeVolAvgAndEma(bars);
-      updateTape(tapeEl, bars, avgVol, bars.length - 1, mode);
+      const { avgVol: allAvgVol, ema20: allEma } = computeVolAvgAndEma(allBars);
+      updateTape(tapeEl, allBars, allAvgVol, allBars.length - 1, mode);
 
-      const dateToIdx = new Map();
-      bars.forEach((b, idx) => dateToIdx.set(b[0], idx));
+      const allDateToIdx = new Map();
+      allBars.forEach((b, idx) => allDateToIdx.set(b[0], idx));
+
+      // Visible window [vs, ve) into allBars; draw() works on the sliced view.
+      // dateToIdx maps to view-relative indices (may be <0 or >= bars.length when off-screen).
+      let vs = 0, ve = allBars.length;
+      let bars = allBars, avgVol = allAvgVol, ema20 = allEma, dateToIdx = allDateToIdx;
+      function applyView() {
+        bars = allBars.slice(vs, ve);
+        avgVol = allAvgVol.slice(vs, ve);
+        ema20 = allEma.slice(vs, ve);
+        dateToIdx = new Map();
+        allDateToIdx.forEach((i, d) => dateToIdx.set(d, i - vs));
+      }
 
       function getCurrentTrObj() {
         if (mode !== "TR") return null;
@@ -1457,7 +1473,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
 
       function drawLineSeries(ctx, arr, color, width, alpha, xOf, yOf, yMin) {
         if (!arr || !arr.length) return;
-        const offset = bars.length - arr.length;
+        const offset = allBars.length - arr.length - vs;
         ctx.save();
         ctx.strokeStyle = color;
         ctx.lineWidth = width;
@@ -1510,9 +1526,11 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
         else if (mode === "TR") accentColor = trTf === "MONTHLY" ? cssVar("--tr-m") : (trTf === "WEEKLY" ? cssVar("--tr-w") : cssVar("--tr-d"));
 
         // Determine reference price & vertical scale
-        const eventIdx = mode === "VF" ? (dateToIdx.get(row.event_date) ?? -1) : (mode === "EP" ? (dateToIdx.get(row.ep_date) ?? -1) : -1);
+        const eventFull = mode === "VF" ? (allDateToIdx.get(row.event_date) ?? -1) : (mode === "EP" ? (allDateToIdx.get(row.ep_date) ?? -1) : -1);
+        const hasEvent = eventFull >= 0;
+        const eventIdx = hasEvent ? eventFull - vs : -1;
         let refPrice = null;
-        if (mode === "VF") refPrice = eventIdx >= 0 ? bars[eventIdx][2] : row.event_close;
+        if (mode === "VF") refPrice = hasEvent ? allBars[eventFull][2] : row.event_close;
         else if (mode === "VCP" || mode === "HTF") refPrice = row.pivot;
         else if (mode === "EP") refPrice = row.ep_high;
         else if (mode === "HR") refPrice = row.resistance;
@@ -1555,12 +1573,13 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
         const yVol = (v) => volBottom - (maxV > 0 ? (v / maxV) * volH : 0);
 
         // Mode-specific background shading
-        if (mode === "VF" && eventIdx >= 0) {
+        ctx.save(); ctx.beginPath(); ctx.rect(padLeft, 0, plotW, H); ctx.clip();
+        if (mode === "VF" && hasEvent) {
           const spot = row.tier === "HVE" ? cssVar("--spotlight-hve") : (row.tier === "HV52W" ? cssVar("--spotlight-hv52") : cssVar("--spotlight-hvq"));
           const bandW = Math.max(7, step * 2.2);
           ctx.fillStyle = spot;
           ctx.fillRect(xOf(eventIdx) - bandW / 2, priceTop, bandW, volBottom - priceTop);
-        } else if (mode === "EP" && eventIdx >= 0) {
+        } else if (mode === "EP" && hasEvent) {
           const bandW = Math.max(8, step * 2.4);
           ctx.fillStyle = cssVar("--spotlight-ep");
           ctx.fillRect(xOf(eventIdx) - bandW / 2, priceTop, bandW, volBottom - priceTop);
@@ -1588,6 +1607,8 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
           ctx.strokeRect(bx, byTop, (W - padRight) - bx, Math.max(4, byBot - byTop));
           ctx.restore();
         }
+
+        ctx.restore();
 
         // Watermark
         ctx.save();
@@ -1653,13 +1674,14 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
           let lineStart = padLeft;
           if (mode === "VCP" && dateToIdx.has(row.base_start)) lineStart = xOf(dateToIdx.get(row.base_start));
           else if (mode === "HTF" && dateToIdx.has(row.flag_start)) lineStart = xOf(dateToIdx.get(row.flag_start));
-          else if (mode === "EP" && eventIdx >= 0) lineStart = xOf(eventIdx);
+          else if (mode === "EP" && hasEvent) lineStart = xOf(eventIdx);
           else if (mode === "HR" && row.touch_dates && row.touch_dates.length && dateToIdx.has(row.touch_dates[0])) {
             lineStart = xOf(dateToIdx.get(row.touch_dates[0]));
           } else if (mode === "TR" && trObj && dateToIdx.has(trObj.start_date)) {
             lineStart = xOf(dateToIdx.get(trObj.start_date));
           }
 
+          lineStart = Math.max(padLeft, Math.min(lineStart, W - padRight));
           ctx.save();
           ctx.strokeStyle = accentColor;
           ctx.globalAlpha = 0.85;
@@ -1685,7 +1707,8 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
 
         // Last-price line + pill
         {
-          const lb = bars[bars.length - 1];
+          const lb = allBars[allBars.length - 1];
+          if (yOf(lb[4]) >= priceTop && yOf(lb[4]) <= priceBottom) {
           const lcol = lb[4] >= lb[1] ? cUp : cDown;
           const ly = Math.round(yOf(lb[4])) + 0.5;
           ctx.save();
@@ -1710,10 +1733,11 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
           ctx.textBaseline = "middle";
           ctx.fillText(fmtCompact(lb[4]), W - padRight / 2, ly + 0.5);
           ctx.restore();
+          }
         }
 
         // Secondary support / stop lines (EP low or HTF flag low)
-        if (mode === "EP" && row.ep_low && eventIdx >= 0) {
+        if (mode === "EP" && row.ep_low && hasEvent) {
           const lY = Math.round(yOf(row.ep_low)) + 0.5;
           ctx.save();
           ctx.strokeStyle = cDown;
@@ -1739,6 +1763,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
           ctx.restore();
         }
 
+        ctx.save(); ctx.beginPath(); ctx.rect(padLeft, 0, plotW, H); ctx.clip();
         // Moving Averages
         if (mode === "VCP") {
           drawLineSeries(ctx, row.sma200, cssVar("--sma200"), 1.2, 0.72, xOf, yOf, yMin);
@@ -1747,7 +1772,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
         } else if (mode === "HR" || mode === "TR") {
           drawLineSeries(ctx, row.sma50, cssVar("--sma50"), 1.3, 0.82, xOf, yOf, yMin);
         } else {
-          drawLineSeries(ctx, ema20, cssVar("--ema"), 1.25, 0.82, xOf, yOf, yMin);
+          drawLineSeries(ctx, allEma, cssVar("--ema"), 1.25, 0.82, xOf, yOf, yMin);
         }
 
         // Close-line area wash (depth under the candles)
@@ -1810,7 +1835,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
             const endX = nextCon && dateToIdx.has(nextCon.p_date)
               ? xOf(dateToIdx.get(nextCon.p_date))
               : Math.min(W - padRight - 2, tx + Math.max(10, (tx - px) * 0.7));
-            const endY = nextCon && dateToIdx.has(nextCon.p_date) ? yOf(nextCon.p_price) : yOf(bars[bars.length - 1][4]);
+            const endY = nextCon && dateToIdx.has(nextCon.p_date) ? yOf(nextCon.p_price) : yOf(allBars[allBars.length - 1][4]);
 
             ctx.beginPath();
             ctx.moveTo(px, py);
@@ -1888,6 +1913,8 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
         ctx.stroke();
         ctx.restore();
 
+        ctx.restore();
+
         // Crosshair
         if (hoverIdx >= 0 && hoverIdx < bars.length) {
           const hx = Math.round(xOf(hoverIdx)) + 0.5;
@@ -1933,18 +1960,89 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       wrap._drawFn = draw;
       observer.observe(wrap);
 
+      const PAD_X = 60, MIN_VIS = Math.min(20, allBars.length);
+      const isZoomed = () => (ve - vs) < allBars.length;
+      const syncCursor = () => { wrap.style.cursor = isZoomed() ? "grab" : "crosshair"; };
+
+      function setView(ns, len) {
+        const n = allBars.length;
+        len = Math.max(MIN_VIS, Math.min(n, len));
+        ns = Math.max(0, Math.min(n - len, ns));
+        vs = ns; ve = ns + len;
+        applyView();
+        draw(-1);
+        updateTape(tapeEl, allBars, allAvgVol, allBars.length - 1, mode);
+        syncCursor();
+      }
+      function zoomBy(factor, frac = 1) {
+        const len = ve - vs;
+        let nl = Math.round(len * factor);
+        if (nl === len) nl += factor < 1 ? -1 : 1;
+        const anchor = vs + frac * len;
+        setView(Math.round(anchor - frac * nl), nl);
+      }
+      const plotFrac = (clientX) => {
+        const r = wrap.getBoundingClientRect();
+        return Math.max(0, Math.min(1, (clientX - r.left - 4) / (r.width - PAD_X)));
+      };
+
+      // Controls (+ / − / reset)
+      const zoomUi = document.createElement("div");
+      zoomUi.className = "chart-zoom";
+      zoomUi.innerHTML = '<button type="button" data-z="in" title="Zoom in (Ctrl+scroll)">+</button><button type="button" data-z="out" title="Zoom out (Ctrl+scroll)">−</button><button type="button" data-z="reset" title="Reset (double-click)">⟲</button>';
+      zoomUi.addEventListener("mousedown", (e) => e.stopPropagation());
+      zoomUi.addEventListener("mousemove", (e) => e.stopPropagation());
+      zoomUi.addEventListener("dblclick", (e) => e.stopPropagation());
+      zoomUi.addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (!b) return;
+        e.stopPropagation();
+        if (b.dataset.z === "in") zoomBy(0.7, 1);
+        else if (b.dataset.z === "out") zoomBy(1 / 0.7, 1);
+        else setView(0, allBars.length);
+      });
+      wrap.appendChild(zoomUi);
+
+      // Ctrl/Cmd + scroll (or trackpad pinch) zooms around the cursor; plain scroll still scrolls the page
+      wrap.addEventListener("wheel", (e) => {
+        if (!(e.ctrlKey || e.metaKey)) return;
+        e.preventDefault();
+        zoomBy(e.deltaY < 0 ? 0.85 : 1 / 0.85, plotFrac(e.clientX));
+      }, { passive: false });
+
+      wrap.addEventListener("dblclick", () => setView(0, allBars.length));
+
+      // Drag to pan when zoomed in
+      let drag = null;
+      wrap.addEventListener("mousedown", (e) => {
+        if (e.button !== 0 || !isZoomed()) return;
+        drag = { x: e.clientX, vs0: vs, len: ve - vs };
+        wrap.style.cursor = "grabbing";
+        e.preventDefault();
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (!drag) return;
+        const r = wrap.getBoundingClientRect();
+        const stepPx = (r.width - PAD_X) / drag.len;
+        setView(drag.vs0 - Math.round((e.clientX - drag.x) / stepPx), drag.len);
+        wrap.style.cursor = "grabbing";
+      });
+      window.addEventListener("mouseup", () => { if (drag) { drag = null; syncCursor(); } });
+
       wrap.addEventListener("mousemove", (e) => {
+        if (drag) return;
         const rect = wrap.getBoundingClientRect();
-        const plotW = rect.width - 60;
+        const plotW = rect.width - PAD_X;
         const relX = e.clientX - rect.left - 4;
         const idx = Math.max(0, Math.min(bars.length - 1, Math.floor((relX / plotW) * bars.length)));
         draw(idx);
-        updateTape(tapeEl, bars, avgVol, idx, mode);
+        updateTape(tapeEl, allBars, allAvgVol, vs + idx, mode);
       });
 
       wrap.addEventListener("mouseleave", () => {
+        if (drag) return;
         draw(-1);
-        updateTape(tapeEl, bars, avgVol, bars.length - 1, mode);
+        updateTape(tapeEl, allBars, allAvgVol, allBars.length - 1, mode);
       });
     }
 

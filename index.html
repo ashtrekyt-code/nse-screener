@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NSE Market Tape · 5-in-1 Technical Screener</title>
+  <title>NSE Market Tape · 7-in-1 Technical & Sector Screener</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -30,9 +30,11 @@
       --bo: #10b981;
       --ready: #06b6d4;
       --form: #f59e0b;
-      --ema10: #22d3ee;
-      --ema20: #f59e0b;
-      --ema-vf: #38bdf8;
+      --ep: #ec4899;
+      --tr-d: #06b6d4;
+      --tr-w: #a855f7;
+      --tr-m: #10b981;
+      --ema: #38bdf8;
       --sma50: #38bdf8;
       --sma150: #f59e0b;
       --sma200: #a78bfa;
@@ -44,12 +46,11 @@
       --spotlight-hve: rgba(168, 85, 247, 0.16);
       --spotlight-hv52: rgba(6, 182, 212, 0.16);
       --spotlight-hvq: rgba(245, 158, 11, 0.16);
-      --spotlight-ep: rgba(16, 185, 129, 0.16);
-      --vcp-shade: rgba(6, 182, 212, 0.09);
+      --spotlight-ep: rgba(236, 72, 153, 0.16);
+      --vcp-shade: rgba(6, 182, 212, 0.10);
       --vcp-curve: #22d3ee;
-      --htf-pole: rgba(16, 185, 129, 0.12);
-      --htf-flag: rgba(6, 182, 212, 0.12);
-      --hr-band: rgba(245, 158, 11, 0.14);
+      --flag-shade: rgba(16, 185, 129, 0.11);
+      --tr-shade: rgba(168, 85, 247, 0.14);
       --rs-elite-bg: rgba(16, 185, 129, 0.16);
       --rs-elite-fg: #34d399;
       --rs-strong-bg: rgba(6, 182, 212, 0.16);
@@ -58,7 +59,7 @@
       --rs-mid-fg: #cbd5e1;
       --rs-weak-bg: rgba(244, 63, 94, 0.12);
       --rs-weak-fg: #fb7185;
-      --shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
+      --shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
     }
 
     /* Crisp Stone Light Theme */
@@ -79,9 +80,11 @@
       --bo: #059669;
       --ready: #0284c7;
       --form: #d97706;
-      --ema10: #0284c7;
-      --ema20: #d97706;
-      --ema-vf: #0284c7;
+      --ep: #db2777;
+      --tr-d: #0284c7;
+      --tr-w: #7c3aed;
+      --tr-m: #059669;
+      --ema: #0284c7;
       --sma50: #0284c7;
       --sma150: #d97706;
       --sma200: #7c3aed;
@@ -93,12 +96,11 @@
       --spotlight-hve: rgba(124, 58, 237, 0.12);
       --spotlight-hv52: rgba(2, 132, 199, 0.12);
       --spotlight-hvq: rgba(217, 119, 6, 0.12);
-      --spotlight-ep: rgba(5, 150, 105, 0.12);
+      --spotlight-ep: rgba(219, 39, 119, 0.12);
       --vcp-shade: rgba(2, 132, 199, 0.08);
       --vcp-curve: #0284c7;
-      --htf-pole: rgba(5, 150, 105, 0.10);
-      --htf-flag: rgba(2, 132, 199, 0.10);
-      --hr-band: rgba(217, 119, 6, 0.12);
+      --flag-shade: rgba(5, 150, 105, 0.09);
+      --tr-shade: rgba(124, 58, 237, 0.10);
       --rs-elite-bg: #dcfce7;
       --rs-elite-fg: #047857;
       --rs-strong-bg: #e0f2fe;
@@ -107,7 +109,7 @@
       --rs-mid-fg: #334155;
       --rs-weak-bg: #ffe4e6;
       --rs-weak-fg: #be123c;
-      --shadow: 0 4px 16px rgba(15, 23, 42, 0.07);
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -119,23 +121,19 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    .num { font-variant-numeric: tabular-nums; }
-    .hidden { display: none !important; }
-
-    /* Sticky Glassmorphic Navbar */
+    /* Sticky Navbar */
     .navbar {
       position: sticky;
       top: 0;
       z-index: 30;
-      background: color-mix(in srgb, var(--bg) 88%, transparent);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      background: color-mix(in srgb, var(--bg) 90%, transparent);
+      backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
     }
     .nav-inner {
-      max-width: 1540px;
+      max-width: 1560px;
       margin: 0 auto;
-      padding: 11px 20px;
+      padding: 11px 18px;
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -147,16 +145,11 @@
       flex-wrap: wrap;
       gap: 10px;
     }
-    .brand-left {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .brand-group { display: flex; align-items: center; gap: 9px; }
+    .brand-left { display: flex; align-items: center; gap: 11px; flex-wrap: wrap; }
+    .brand-group { display: flex; align-items: center; gap: 8px; }
     .logo-mark {
-      width: 28px;
-      height: 28px;
+      width: 27px;
+      height: 27px;
       border-radius: 7px;
       background: linear-gradient(135deg, var(--hv52), var(--hve));
       display: grid;
@@ -165,11 +158,10 @@
       font-weight: 800;
       font-size: 0.72rem;
       letter-spacing: -0.02em;
-      flex-shrink: 0;
     }
-    .brand-title { font-size: 0.96rem; font-weight: 800; letter-spacing: -0.02em; }
+    .brand-title { font-size: 0.94rem; font-weight: 800; letter-spacing: -0.02em; }
 
-    /* 5-Tab Mode Switcher */
+    /* Top 7-Mode Switcher */
     .mode-switch {
       display: inline-flex;
       background: var(--surface);
@@ -191,7 +183,7 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      transition: color 0.14s ease, background 0.14s ease;
+      transition: all 0.12s ease;
     }
     .mode-btn:hover { color: var(--text); }
     .mode-btn.active {
@@ -201,9 +193,8 @@
     }
     .mode-cnt {
       font-variant-numeric: tabular-nums;
-      font-size: 0.67rem;
-      font-weight: 700;
-      padding: 1px 6px;
+      font-size: 0.66rem;
+      padding: 1px 5px;
       border-radius: 999px;
       background: var(--bg);
       color: var(--text-2);
@@ -211,12 +202,12 @@
 
     .nav-right { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
     .meta-badge {
-      font-size: 0.69rem;
-      font-weight: 600;
+      font-size: 0.68rem;
+      font-weight: 500;
       color: var(--muted);
       background: var(--surface);
       border: 1px solid var(--border);
-      padding: 4px 9px;
+      padding: 4px 8px;
       border-radius: 6px;
       font-variant-numeric: tabular-nums;
     }
@@ -232,8 +223,71 @@
     }
     .icon-btn:hover { border-color: var(--border-hi); color: var(--text); }
 
-    /* Context-Sensitive Filter Bar */
+    /* Copy All Split Button & Dropdown */
+    .copy-split { position: relative; display: inline-flex; }
+    .copy-main-btn {
+      background: linear-gradient(135deg, color-mix(in srgb, var(--hv52) 24%, var(--surface)), color-mix(in srgb, var(--hve) 20%, var(--surface)));
+      color: var(--text);
+      border: 1px solid color-mix(in srgb, var(--hv52) 45%, var(--border));
+      border-right: none;
+      padding: 5px 10px;
+      border-radius: 6px 0 0 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    .copy-main-btn:hover { filter: brightness(1.08); }
+    .copy-main-btn.copied {
+      background: color-mix(in srgb, var(--up) 25%, var(--surface));
+      border-color: color-mix(in srgb, var(--up) 55%, var(--border));
+      color: var(--up);
+    }
+    .copy-drop-btn {
+      background: var(--surface-2);
+      color: var(--text-2);
+      border: 1px solid color-mix(in srgb, var(--hv52) 45%, var(--border));
+      padding: 5px 7px;
+      border-radius: 0 6px 6px 0;
+      font-size: 0.68rem;
+      cursor: pointer;
+    }
+    .copy-drop-btn:hover { color: var(--text); }
+    .copy-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      min-width: 215px;
+      background: var(--surface);
+      border: 1px solid var(--border-hi);
+      border-radius: 8px;
+      padding: 5px;
+      box-shadow: var(--shadow);
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .copy-item {
+      background: transparent;
+      border: none;
+      color: var(--text-2);
+      text-align: left;
+      padding: 7px 9px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .copy-item:hover { background: var(--surface-2); color: var(--text); }
+
+    /* Filter Bars */
     .filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    .hidden { display: none !important; }
+
     .segmented {
       display: inline-flex;
       background: var(--surface);
@@ -262,7 +316,7 @@
       color: var(--text);
       box-shadow: inset 0 0 0 1px var(--border-hi);
     }
-    .seg-cnt { font-size: 0.67rem; opacity: 0.75; font-variant-numeric: tabular-nums; }
+    .seg-cnt { font-size: 0.67rem; opacity: 0.72; font-variant-numeric: tabular-nums; }
 
     input, select {
       background: var(--surface);
@@ -275,14 +329,14 @@
       outline: none;
     }
     input:focus, select:focus { border-color: var(--hv52); }
-    input[type="search"] { width: 155px; }
+    input[type="search"] { width: 165px; }
 
     /* Main Grid */
-    .container { max-width: 1540px; margin: 0 auto; padding: 18px 20px 56px; }
+    .container { max-width: 1560px; margin: 0 auto; padding: 18px 18px 64px; }
     .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
     .grid.one-col { grid-template-columns: minmax(0, 1fr); max-width: 980px; margin: 0 auto; }
 
-    /* Card */
+    /* Stock Card */
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -294,16 +348,18 @@
     }
     .card:hover { border-color: var(--border-hi); box-shadow: var(--shadow); }
     .card-accent { height: 3px; width: 100%; }
-
     .accent-HVE { background: linear-gradient(90deg, var(--hve), #c084fc); }
     .accent-HV52W { background: linear-gradient(90deg, var(--hv52), #38bdf8); }
     .accent-HVQ { background: linear-gradient(90deg, var(--hvq), #fbbf24); }
     .accent-BREAKOUT, .accent-FRESH_EP { background: linear-gradient(90deg, var(--bo), #34d399); }
-    .accent-PIVOT_READY, .accent-HOLDING_EP, .accent-AT_RESISTANCE { background: linear-gradient(90deg, var(--ready), #38bdf8); }
-    .accent-FORMING, .accent-EXTENDED_EP, .accent-APPROACHING { background: linear-gradient(90deg, var(--form), #fbbf24); }
+    .accent-PIVOT_READY, .accent-AT_RESISTANCE, .accent-HOLDING_EP { background: linear-gradient(90deg, var(--ready), #38bdf8); }
+    .accent-FORMING, .accent-APPROACHING, .accent-EXTENDED_EP { background: linear-gradient(90deg, var(--form), #fbbf24); }
+    .accent-DAILY { background: linear-gradient(90deg, var(--tr-d), #38bdf8); }
+    .accent-WEEKLY { background: linear-gradient(90deg, var(--tr-w), #c084fc); }
+    .accent-MONTHLY { background: linear-gradient(90deg, var(--tr-m), #34d399); }
 
     .card-head {
-      padding: 13px 15px 10px;
+      padding: 12px 15px 10px;
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
@@ -311,7 +367,7 @@
     }
     .id-block { min-width: 0; }
     .sym-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .ticker { font-size: 1.02rem; font-weight: 800; letter-spacing: -0.02em; color: var(--text); }
+    .ticker { font-size: 1rem; font-weight: 800; letter-spacing: -0.02em; color: var(--text); }
 
     .chip {
       font-size: 0.62rem;
@@ -320,17 +376,31 @@
       border-radius: 4px;
       letter-spacing: 0.03em;
       font-variant-numeric: tabular-nums;
-      text-transform: uppercase;
     }
     .chip-HVE { background: color-mix(in srgb, var(--hve) 18%, transparent); color: var(--hve); }
     .chip-HV52W { background: color-mix(in srgb, var(--hv52) 18%, transparent); color: var(--hv52); }
     .chip-HVQ { background: color-mix(in srgb, var(--hvq) 18%, transparent); color: var(--hvq); }
     .chip-BREAKOUT, .chip-FRESH_EP { background: color-mix(in srgb, var(--bo) 18%, transparent); color: var(--bo); }
-    .chip-PIVOT_READY, .chip-HOLDING_EP, .chip-AT_RESISTANCE { background: color-mix(in srgb, var(--ready) 18%, transparent); color: var(--ready); }
-    .chip-FORMING, .chip-EXTENDED_EP, .chip-APPROACHING { background: color-mix(in srgb, var(--form) 18%, transparent); color: var(--form); }
+    .chip-PIVOT_READY, .chip-AT_RESISTANCE, .chip-HOLDING_EP { background: color-mix(in srgb, var(--ready) 18%, transparent); color: var(--ready); }
+    .chip-FORMING, .chip-APPROACHING, .chip-EXTENDED_EP { background: color-mix(in srgb, var(--form) 18%, transparent); color: var(--form); }
+    .chip-textbook { background: color-mix(in srgb, var(--up) 16%, transparent); color: var(--up); border: 1px solid color-mix(in srgb, var(--up) 35%, transparent); }
+    .chip-ep { background: color-mix(in srgb, var(--ep) 16%, transparent); color: var(--ep); }
     .chip-neutral { background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); }
-    .chip-good { background: color-mix(in srgb, var(--up) 16%, transparent); color: var(--up); border: 1px solid color-mix(in srgb, var(--up) 35%, transparent); }
-    .chip-violet { background: color-mix(in srgb, var(--hve) 16%, transparent); color: var(--hve); border: 1px solid color-mix(in srgb, var(--hve) 35%, transparent); }
+
+    /* Interactive TF switcher chips on Tight Range cards */
+    .tf-chip-btn {
+      font-size: 0.62rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid var(--border-hi);
+      background: var(--surface-2);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .tf-chip-btn.active-DAILY { background: color-mix(in srgb, var(--tr-d) 20%, transparent); color: var(--tr-d); border-color: color-mix(in srgb, var(--tr-d) 50%, transparent); }
+    .tf-chip-btn.active-WEEKLY { background: color-mix(in srgb, var(--tr-w) 20%, transparent); color: var(--tr-w); border-color: color-mix(in srgb, var(--tr-w) 50%, transparent); }
+    .tf-chip-btn.active-MONTHLY { background: color-mix(in srgb, var(--tr-m) 20%, transparent); color: var(--tr-m); border-color: color-mix(in srgb, var(--tr-m) 50%, transparent); }
 
     .company-name {
       font-size: 0.71rem;
@@ -340,20 +410,19 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: 310px;
+      max-width: 320px;
     }
 
     .right-cluster { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
     .price-block { text-align: right; font-variant-numeric: tabular-nums; }
-    .ltp { font-size: 0.95rem; font-weight: 700; color: var(--text); }
+    .ltp { font-size: 0.94rem; font-weight: 700; color: var(--text); }
     .chg { font-size: 0.71rem; font-weight: 600; }
     .up { color: var(--up); }
     .down { color: var(--down); }
 
-    /* RS Rating Dial Box */
     .rs-box {
-      min-width: 48px;
-      padding: 4px 8px;
+      min-width: 46px;
+      padding: 4px 7px;
       border-radius: 7px;
       text-align: center;
       font-variant-numeric: tabular-nums;
@@ -378,7 +447,7 @@
     .kpi:last-child { border-right: none; }
     .kpi-k { font-size: 0.58rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
     .kpi-v {
-      font-size: 0.72rem;
+      font-size: 0.73rem;
       font-weight: 700;
       color: var(--text);
       margin-top: 2px;
@@ -403,7 +472,7 @@
     .tape-left strong { color: var(--text-2); font-weight: 600; }
     .tape-legend { display: flex; gap: 8px; font-size: 0.62rem; font-weight: 600; }
 
-    .chart-canvas-wrap { position: relative; width: 100%; height: 240px; cursor: crosshair; user-select: none; }
+    .chart-canvas-wrap { position: relative; width: 100%; height: 238px; cursor: crosshair; user-select: none; }
     .chart-canvas-wrap canvas { display: block; width: 100%; height: 100%; }
     .chart-fallback {
       height: 100%;
@@ -432,7 +501,7 @@
     .foot-meta {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 6px;
       flex-wrap: wrap;
       font-size: 0.67rem;
       font-weight: 500;
@@ -442,7 +511,7 @@
     .dot-up { background: var(--up); }
     .dot-down { background: var(--down); }
 
-    .foot-actions { display: flex; align-items: center; gap: 6px; }
+    .foot-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .action-btn {
       background: var(--surface-2);
       color: var(--text-2);
@@ -461,6 +530,7 @@
       background: rgba(245, 158, 11, 0.1);
     }
 
+    /* Empty / Demo State */
     .more-wrap { display: flex; justify-content: center; margin-top: 22px; }
     .more-btn {
       background: var(--surface);
@@ -474,40 +544,282 @@
     }
     .more-btn:hover { background: var(--surface-2); }
 
-    /* Empty & Demo Fallback State */
     .empty {
       grid-column: 1 / -1;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 52px 24px;
+      border-radius: 10px;
+      padding: 44px 20px;
       text-align: center;
       color: var(--muted);
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
     }
     .demo-btn {
       background: linear-gradient(135deg, var(--hv52), var(--hve));
-      color: #ffffff;
+      color: #fff;
       border: none;
-      padding: 10px 20px;
+      padding: 9px 18px;
       border-radius: 8px;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 700;
       cursor: pointer;
-      box-shadow: 0 4px 14px rgba(6, 182, 212, 0.25);
     }
     .demo-btn:hover { opacity: 0.92; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 99;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid color-mix(in srgb, var(--up) 50%, var(--border-hi));
+      padding: 10px 15px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* --- TOP SECTORS LEADERBOARD --- */
+    .grid.sector-view {
+      grid-template-columns: minmax(0, 1fr);
+      max-width: 1240px;
+      margin: 0 auto;
+      gap: 12px;
+    }
+    .sec-summary {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .sec-sum-left { display: flex; flex-direction: column; gap: 3px; }
+    .sec-sum-title { font-size: 0.92rem; font-weight: 800; letter-spacing: -0.015em; }
+    .sec-sum-sub { font-size: 0.71rem; color: var(--muted); font-weight: 500; }
+    .sec-sum-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .sec-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .sec-card:hover { border-color: var(--border-hi); box-shadow: var(--shadow); }
+    .sec-card.top3 { border-left: 3px solid var(--up); }
+
+    .sec-main {
+      padding: 14px 16px;
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr) 175px;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .sec-rank {
+      width: 40px;
+      height: 40px;
+      border-radius: 9px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-hi);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 0.92rem;
+      color: var(--text-2);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .sec-rank.r-1 {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(6, 182, 212, 0.22));
+      border-color: color-mix(in srgb, var(--up) 55%, transparent);
+      color: var(--up);
+    }
+    .sec-rank.r-2 {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.22), rgba(168, 85, 247, 0.18));
+      border-color: color-mix(in srgb, var(--hv52) 55%, transparent);
+      color: var(--hv52);
+    }
+    .sec-rank.r-3 {
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.20), rgba(245, 158, 11, 0.18));
+      border-color: color-mix(in srgb, var(--hve) 50%, transparent);
+      color: var(--hve);
+    }
+
+    .sec-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .sec-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .sec-name { font-size: 0.96rem; font-weight: 800; letter-spacing: -0.015em; color: var(--text); }
+    .sec-delta {
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    .sec-delta.d-up { background: color-mix(in srgb, var(--up) 16%, transparent); color: var(--up); }
+    .sec-delta.d-down { background: color-mix(in srgb, var(--down) 15%, transparent); color: var(--down); }
+    .sec-tenure { font-size: 0.68rem; font-weight: 600; color: var(--muted); }
+
+    .sec-metrics-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 9px;
+      font-size: 0.72rem;
+      color: var(--text-2);
+      font-variant-numeric: tabular-nums;
+    }
+    .sec-metrics-row strong { color: var(--text); font-weight: 700; }
+    .sec-sep { color: var(--border-hi); }
+
+    .sec-ret-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 9px;
+      font-size: 0.69rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .sec-ret-chip {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-weight: 700;
+    }
+    .sup-STRONG { color: var(--up); font-weight: 700; }
+    .sup-MODERATE { color: var(--hvq); font-weight: 700; }
+    .sup-WEAK { color: var(--down); font-weight: 700; }
+
+    .sec-score-col { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+    .sec-meter {
+      flex: 1;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      min-width: 78px;
+    }
+    .sec-meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--hv52), var(--up));
+    }
+    .sec-score-num {
+      font-size: 1.25rem;
+      font-weight: 800;
+      min-width: 32px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+    .sec-chev { font-size: 0.7rem; color: var(--muted); transition: transform 0.16s ease; }
+    .sec-card.expanded .sec-chev { transform: rotate(180deg); }
+
+    /* Expandable Sector Drawer */
+    .sec-drawer {
+      border-top: 1px solid var(--border);
+      background: var(--surface-2);
+      padding: 13px 16px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .sec-drawer-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .sec-drawer-lbl {
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .sec-setup-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .sec-setup-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--surface);
+      border: 1px solid var(--border-hi);
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 0.69rem;
+      font-weight: 700;
+      color: var(--text);
+      text-decoration: none;
+    }
+    .sec-setup-pill:hover { border-color: var(--hv52); }
+    .sec-setup-tag {
+      font-size: 0.59rem;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: color-mix(in srgb, var(--up) 16%, transparent);
+      color: var(--up);
+    }
+
+    .sec-table-wrap { overflow-x: auto; }
+    .sec-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.71rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .sec-table th {
+      text-align: right;
+      padding: 6px 8px;
+      font-size: 0.61rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      font-weight: 700;
+    }
+    .sec-table th:first-child, .sec-table td:first-child { text-align: left; }
+    .sec-table td {
+      text-align: right;
+      padding: 7px 8px;
+      border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+      color: var(--text-2);
+      white-space: nowrap;
+    }
+    .sec-table tr:last-child td { border-bottom: none; }
+    .sec-table td strong { color: var(--text); font-weight: 700; }
 
     @media (max-width: 1060px) {
       .grid { grid-template-columns: minmax(0, 1fr); }
     }
+    @media (max-width: 720px) {
+      .sec-main { grid-template-columns: 38px minmax(0, 1fr); }
+      .sec-score-col { grid-column: 1 / -1; justify-content: flex-start; padding-top: 6px; border-top: 1px solid var(--border); }
+    }
     @media (max-width: 640px) {
       .nav-inner { padding: 10px 12px; }
-      .container { padding: 12px 12px 40px; }
+      .container { padding: 12px 12px 48px; }
       .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .kpi:nth-child(2) { border-right: none; }
       .kpi:nth-child(1), .kpi:nth-child(2) { border-bottom: 1px solid var(--border); }
@@ -531,12 +843,26 @@
             <button class="mode-btn" data-mode="HTF">High Tight Flag <span class="mode-cnt" id="m-htf">-</span></button>
             <button class="mode-btn" data-mode="EP">Episodic Pivot <span class="mode-cnt" id="m-ep">-</span></button>
             <button class="mode-btn" data-mode="HR">Horizontal Res <span class="mode-cnt" id="m-hr">-</span></button>
+            <button class="mode-btn" data-mode="TR">Tight Range <span class="mode-cnt" id="m-tr">-</span></button>
+            <button class="mode-btn" data-mode="SEC">Top Sectors <span class="mode-cnt" id="m-sec">-</span></button>
           </div>
         </div>
         <div class="nav-right">
           <span class="meta-badge" id="meta">Loading scan...</span>
-          <button class="icon-btn" id="layoutBtn" title="Toggle 2-Col / 1-Col">2-Col</button>
-          <button class="icon-btn" id="themeBtn" title="Toggle Dark / Light Mode">Light Mode</button>
+          <div class="copy-split" id="copySplit">
+            <button type="button" class="copy-main-btn" id="copyAllBtn" title="Copy all filtered tickers in TradingView NSE: format">
+              Copy All <span id="copyCnt"></span>
+            </button>
+            <button type="button" class="copy-drop-btn" id="copyDropBtn" title="More copy formats">▾</button>
+            <div class="copy-menu hidden" id="copyMenu">
+              <button type="button" class="copy-item" data-fmt="tv">TradingView (NSE:SYM,...)</button>
+              <button type="button" class="copy-item" data-fmt="comma">Plain Comma (SYM,SYM)</button>
+              <button type="button" class="copy-item" data-fmt="lines">One Per Line (Excel/Notes)</button>
+              <button type="button" class="copy-item" data-fmt="saved">Copy ★ Saved Watchlist</button>
+            </div>
+          </div>
+          <button type="button" class="icon-btn" id="layoutBtn">2-Col</button>
+          <button type="button" class="icon-btn" id="themeBtn">Light Mode</button>
         </div>
       </div>
 
@@ -549,7 +875,7 @@
           <button class="seg-btn" data-tier="HVQ">HVQ <span class="seg-cnt" id="vf-hvq"></span></button>
           <button class="seg-btn" data-tier="SAVED">★ Saved <span class="seg-cnt" id="vf-saved"></span></button>
         </div>
-        <input type="search" id="vfSearch" placeholder="Search symbol / name..." />
+        <input type="search" id="vfSearch" placeholder="Filter symbol / name..." />
         <select id="vfRsFilter">
           <option value="0">RS: Any</option>
           <option value="70">RS ≥ 70</option>
@@ -558,13 +884,13 @@
         </select>
         <select id="vfCandleFilter">
           <option value="ALL">All Candles</option>
-          <option value="GREEN">Green</option>
-          <option value="RED">Red</option>
+          <option value="GREEN">Green Day</option>
+          <option value="RED">Red Day</option>
         </select>
         <select id="vfDaysFilter">
-          <option value="21">21D</option>
-          <option value="10">10D</option>
-          <option value="5">5D</option>
+          <option value="21">Last 21D</option>
+          <option value="10">Last 10D</option>
+          <option value="5">Last 5D</option>
           <option value="0">Today</option>
         </select>
         <select id="vfTurnoverFilter">
@@ -574,9 +900,9 @@
           <option value="100">≥ ₹100 Cr</option>
         </select>
         <select id="vfSortFilter">
-          <option value="rs">Sort: RS High</option>
+          <option value="rs">Sort: RS Rating (High)</option>
           <option value="recent">Sort: Most Recent</option>
-          <option value="tier">Sort: Tier</option>
+          <option value="tier">Sort: Footprint Tier</option>
           <option value="vol_mult">Sort: Vol Surge</option>
           <option value="turnover">Sort: Turnover</option>
           <option value="dist">Sort: Follow-Through</option>
@@ -593,7 +919,7 @@
           <button class="seg-btn" data-status="TEXTBOOK">Textbook <span class="seg-cnt" id="vcp-tb"></span></button>
           <button class="seg-btn" data-status="SAVED">★ Saved <span class="seg-cnt" id="vcp-saved"></span></button>
         </div>
-        <input type="search" id="vcpSearch" placeholder="Search symbol / name..." />
+        <input type="search" id="vcpSearch" placeholder="Filter symbol / name..." />
         <select id="vcpRsFilter">
           <option value="70">RS ≥ 70</option>
           <option value="80">RS ≥ 80</option>
@@ -617,10 +943,10 @@
         </select>
         <select id="vcpSortFilter">
           <option value="status">Sort: Stage & RS</option>
-          <option value="rs">Sort: RS High</option>
-          <option value="pivot">Sort: Closest Pivot</option>
+          <option value="rs">Sort: RS Rating</option>
+          <option value="pivot">Sort: Closest to Pivot</option>
           <option value="tight">Sort: Tightest Final T</option>
-          <option value="dry">Sort: Driest Vol</option>
+          <option value="dry">Sort: Driest Volume</option>
         </select>
       </div>
 
@@ -634,23 +960,22 @@
           <button class="seg-btn" data-status="TEXTBOOK">100%+ Textbook <span class="seg-cnt" id="htf-tb"></span></button>
           <button class="seg-btn" data-status="SAVED">★ Saved <span class="seg-cnt" id="htf-saved"></span></button>
         </div>
-        <input type="search" id="htfSearch" placeholder="Search symbol / name..." />
+        <input type="search" id="htfSearch" placeholder="Filter symbol / name..." />
         <select id="htfPoleFilter">
-          <option value="75">Pole ≥ 75%</option>
-          <option value="100">Pole ≥ 100%</option>
-          <option value="125">Pole ≥ 125%</option>
+          <option value="75">Pole: ≥ 75%</option>
+          <option value="90">Pole: ≥ 90%</option>
+          <option value="100">Pole: ≥ 100% (Pure)</option>
         </select>
         <select id="htfDepthFilter">
-          <option value="25">Flag Depth ≤ 25%</option>
-          <option value="20">Flag Depth ≤ 20%</option>
-          <option value="15">Flag Depth ≤ 15%</option>
+          <option value="25">Flag Depth: ≤ 25%</option>
+          <option value="20">Flag Depth: ≤ 20%</option>
+          <option value="15">Flag Depth: ≤ 15%</option>
         </select>
         <select id="htfSortFilter">
+          <option value="pole">Sort: Strongest Pole %</option>
           <option value="status">Sort: Stage & Pole</option>
-          <option value="pole">Sort: Biggest Pole</option>
-          <option value="depth">Sort: Shallowest Flag</option>
-          <option value="rs">Sort: RS High</option>
-          <option value="pivot">Sort: Closest Pivot</option>
+          <option value="rs">Sort: RS Rating</option>
+          <option value="tight">Sort: Shallowest Flag</option>
         </select>
       </div>
 
@@ -658,66 +983,124 @@
       <div class="filter-bar hidden" id="epBar">
         <div class="segmented" id="epStatusTabs">
           <button class="seg-btn active" data-status="ALL">All EP <span class="seg-cnt" id="ep-all"></span></button>
-          <button class="seg-btn" data-status="FRESH_EP">Fresh (≤3D) <span class="seg-cnt" id="ep-fresh"></span></button>
-          <button class="seg-btn" data-status="HOLDING_EP">Holding Base <span class="seg-cnt" id="ep-hold"></span></button>
-          <button class="seg-btn" data-status="EXTENDED_EP">Extended <span class="seg-cnt" id="ep-ext"></span></button>
-          <button class="seg-btn" data-status="NEGLECTED">Neglected Only <span class="seg-cnt" id="ep-neg"></span></button>
+          <button class="seg-btn" data-status="FRESH_EP">Fresh (≤3d) <span class="seg-cnt" id="ep-fresh"></span></button>
+          <button class="seg-btn" data-status="HOLDING_EP">Holding <span class="seg-cnt" id="ep-hold"></span></button>
+          <button class="seg-btn" data-status="NEGLECTED">Neglected Base <span class="seg-cnt" id="ep-neg"></span></button>
           <button class="seg-btn" data-status="SAVED">★ Saved <span class="seg-cnt" id="ep-saved"></span></button>
         </div>
-        <input type="search" id="epSearch" placeholder="Search symbol / name..." />
+        <input type="search" id="epSearch" placeholder="Filter symbol / name..." />
         <select id="epGainFilter">
-          <option value="6.5">EP Gain ≥ 6.5%</option>
-          <option value="10">EP Gain ≥ 10%</option>
-          <option value="15">EP Gain ≥ 15%</option>
+          <option value="6">EP Gain: Any</option>
+          <option value="10">EP Gain: ≥ 10%</option>
+          <option value="15">EP Gain: ≥ 15%</option>
         </select>
         <select id="epVolFilter">
-          <option value="2.8">Vol ≥ 2.8×</option>
-          <option value="4">Vol ≥ 4×</option>
-          <option value="6">Vol ≥ 6×</option>
+          <option value="2.8">Vol: ≥ 2.8×</option>
+          <option value="4">Vol: ≥ 4×</option>
+          <option value="6">Vol: ≥ 6×</option>
         </select>
         <select id="epDaysFilter">
           <option value="21">Last 21D</option>
           <option value="10">Last 10D</option>
           <option value="5">Last 5D</option>
-          <option value="3">Last 3D</option>
+          <option value="1">Today / Yesterday</option>
         </select>
         <select id="epSortFilter">
-          <option value="fresh">Sort: Fresh & Vol</option>
-          <option value="vol">Sort: Biggest Vol Surge</option>
+          <option value="recent">Sort: Most Recent EP</option>
+          <option value="vol">Sort: Highest Vol Surge</option>
           <option value="gain">Sort: Biggest EP Gain</option>
-          <option value="rs">Sort: RS High</option>
-          <option value="turnover">Sort: Turnover</option>
+          <option value="rs">Sort: RS Rating</option>
         </select>
       </div>
 
       <!-- 5. Horizontal Resistance Filter Bar -->
       <div class="filter-bar hidden" id="hrBar">
         <div class="segmented" id="hrStatusTabs">
-          <button class="seg-btn active" data-status="ALL">All Walls <span class="seg-cnt" id="hr-all"></span></button>
+          <button class="seg-btn active" data-status="ALL">All Levels <span class="seg-cnt" id="hr-all"></span></button>
           <button class="seg-btn" data-status="BREAKOUT">Breakout <span class="seg-cnt" id="hr-bo"></span></button>
-          <button class="seg-btn" data-status="AT_RESISTANCE">At Resistance <span class="seg-cnt" id="hr-at"></span></button>
-          <button class="seg-btn" data-status="APPROACHING">Approaching <span class="seg-cnt" id="hr-ap"></span></button>
-          <button class="seg-btn" data-status="ASCENDING">Ascending Lows <span class="seg-cnt" id="hr-asc"></span></button>
+          <button class="seg-btn" data-status="AT_RESISTANCE">At Wall <span class="seg-cnt" id="hr-at"></span></button>
+          <button class="seg-btn" data-status="APPROACHING">Approaching <span class="seg-cnt" id="hr-app"></span></button>
+          <button class="seg-btn" data-status="HL">Higher Lows <span class="seg-cnt" id="hr-hl"></span></button>
           <button class="seg-btn" data-status="SAVED">★ Saved <span class="seg-cnt" id="hr-saved"></span></button>
         </div>
-        <input type="search" id="hrSearch" placeholder="Search symbol / name..." />
+        <input type="search" id="hrSearch" placeholder="Filter symbol / name..." />
         <select id="hrTouchFilter">
           <option value="2">Touches: 2+</option>
-          <option value="3">Touches: 3+</option>
+          <option value="3">Touches: 3+ (Strong Wall)</option>
           <option value="4">Touches: 4+</option>
         </select>
         <select id="hrRsFilter">
           <option value="60">RS ≥ 60</option>
           <option value="75">RS ≥ 75</option>
           <option value="85">RS ≥ 85</option>
-          <option value="90">RS ≥ 90</option>
         </select>
         <select id="hrSortFilter">
-          <option value="status">Sort: Stage & Touches</option>
-          <option value="touches">Sort: Most Touches</option>
-          <option value="closest">Sort: Closest to Wall</option>
-          <option value="rs">Sort: RS High</option>
-          <option value="span">Sort: Longest Wall</option>
+          <option value="touches">Sort: Most Touches & RS</option>
+          <option value="prox">Sort: Closest to Wall</option>
+          <option value="rs">Sort: RS Rating</option>
+          <option value="span">Sort: Longest Base Wall</option>
+        </select>
+      </div>
+
+      <!-- 6. Tight Range Filter Bar -->
+      <div class="filter-bar hidden" id="trBar">
+        <div class="segmented" id="trTfTabs">
+          <button class="seg-btn active" data-tf="ALL">All Tight <span class="seg-cnt" id="tr-all"></span></button>
+          <button class="seg-btn" data-tf="DAILY">Daily <span class="seg-cnt" id="tr-d"></span></button>
+          <button class="seg-btn" data-tf="WEEKLY">Weekly <span class="seg-cnt" id="tr-w"></span></button>
+          <button class="seg-btn" data-tf="MONTHLY">Monthly <span class="seg-cnt" id="tr-m"></span></button>
+          <button class="seg-btn" data-tf="MULTI">Multi-TF (2+) <span class="seg-cnt" id="tr-multi"></span></button>
+          <button class="seg-btn" data-tf="SAVED">★ Saved <span class="seg-cnt" id="tr-saved"></span></button>
+        </div>
+        <input type="search" id="trSearch" placeholder="Filter symbol / name..." />
+        <select id="trRsFilter">
+          <option value="60">RS ≥ 60</option>
+          <option value="75">RS ≥ 75</option>
+          <option value="85">RS ≥ 85</option>
+          <option value="90">RS ≥ 90</option>
+        </select>
+        <select id="trPatternFilter">
+          <option value="ALL">Pattern: Any</option>
+          <option value="INSIDE">Inside Bar (ID/IW/IM)</option>
+          <option value="NR7">Daily NR7</option>
+          <option value="3WT">Weekly 3WT</option>
+        </select>
+        <select id="trSpreadFilter">
+          <option value="100">Close Spread: Any</option>
+          <option value="2.5">Spread ≤ 2.5%</option>
+          <option value="1.5">Spread ≤ 1.5% (Laser)</option>
+        </select>
+        <select id="trSortFilter">
+          <option value="multi">Sort: Multi-TF & RS</option>
+          <option value="rs">Sort: RS Rating (High)</option>
+          <option value="spread">Sort: Tightest Close %</option>
+          <option value="box">Sort: Tightest Box %</option>
+          <option value="high52">Sort: Closest to 52W High</option>
+        </select>
+      </div>
+
+      <!-- 7. Top Sectors Filter Bar -->
+      <div class="filter-bar hidden" id="secBar">
+        <div class="segmented" id="secScopeTabs">
+          <button class="seg-btn active" data-scope="TOP7">Top 7 <span class="seg-cnt" id="sec-top7"></span></button>
+          <button class="seg-btn" data-scope="TOP15">Top 15 <span class="seg-cnt" id="sec-top15"></span></button>
+          <button class="seg-btn" data-scope="ALL">All Sectors <span class="seg-cnt" id="sec-all"></span></button>
+          <button class="seg-btn" data-scope="SETUPS">With Setups <span class="seg-cnt" id="sec-setups"></span></button>
+          <button class="seg-btn" data-scope="CLIMBERS">Climbers ▲ <span class="seg-cnt" id="sec-up"></span></button>
+        </div>
+        <input type="search" id="secSearch" placeholder="Search sector or stock..." />
+        <select id="secSupportFilter">
+          <option value="ALL">Support: Any</option>
+          <option value="STRONG">Strong Uptrend Only</option>
+          <option value="MOD_PLUS">Strong + Moderate</option>
+        </select>
+        <select id="secSortFilter">
+          <option value="score">Sort: Strength Score</option>
+          <option value="delta">Sort: Biggest Rank Jump ▲</option>
+          <option value="ret_1m">Sort: 1M Return</option>
+          <option value="ret_1w">Sort: 1W Return</option>
+          <option value="ret_1d">Sort: 1D Return</option>
+          <option value="setups">Sort: Most Active Setups</option>
         </select>
       </div>
     </div>
@@ -726,14 +1109,16 @@
   <main class="container">
     <div class="grid" id="grid"></div>
     <div class="more-wrap" id="moreWrap" style="display:none">
-      <button class="more-btn" id="moreBtn">Load more charts</button>
+      <button type="button" class="more-btn" id="moreBtn">Load more</button>
     </div>
   </main>
+
+  <div class="toast" id="toast"></div>
 
   <script>
     const PAGE_SIZE = 24;
     let barsMap = {};
-    let vfRows = [], vcpRows = [], htfRows = [], epRows = [], hrRows = [];
+    let vfRows = [], vcpRows = [], htfRows = [], epRows = [], hrRows = [], trRows = [], secRows = [];
     let filteredRows = [];
     let visibleCount = PAGE_SIZE;
 
@@ -743,24 +1128,23 @@
     let htfStatus = "ALL";
     let epStatus = "ALL";
     let hrStatus = "ALL";
+    let trTfFilter = "ALL";
+    let secScope = "TOP7";
+    let expandedSectors = new Set();
     let oneCol = false;
     let dataLoaded = false;
 
     let savedSet = new Set(JSON.parse(localStorage.getItem("ft_saved_syms") || "[]"));
-
-    // Restore theme
     const savedTheme = localStorage.getItem("ft_theme") || "dark";
     document.documentElement.setAttribute("data-theme", savedTheme);
     document.getElementById("themeBtn").textContent = savedTheme === "dark" ? "Light Mode" : "Dark Mode";
 
     const TIER_RANK = { HVE: 0, HV52W: 1, HVQ: 2 };
-    const VCP_STATUS_RANK = { BREAKOUT: 0, PIVOT_READY: 1, FORMING: 2 };
-    const EP_STATUS_RANK = { FRESH_EP: 0, HOLDING_EP: 1, EXTENDED_EP: 2 };
-    const HR_STATUS_RANK = { BREAKOUT: 0, AT_RESISTANCE: 1, APPROACHING: 2 };
+    const STATUS_RANK = { BREAKOUT: 0, PIVOT_READY: 1, AT_RESISTANCE: 1, FORMING: 2, APPROACHING: 2, FRESH_EP: 0, HOLDING_EP: 1, EXTENDED_EP: 2 };
     const STATUS_LABEL = {
       BREAKOUT: "BREAKOUT", PIVOT_READY: "PIVOT READY", FORMING: "FORMING",
-      FRESH_EP: "FRESH EP", HOLDING_EP: "HOLDING BASE", EXTENDED_EP: "EXTENDED",
-      AT_RESISTANCE: "AT RESISTANCE", APPROACHING: "APPROACHING"
+      AT_RESISTANCE: "AT WALL", APPROACHING: "APPROACHING",
+      FRESH_EP: "FRESH EP", HOLDING_EP: "HOLDING EP", EXTENDED_EP: "EXTENDED"
     };
     const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -774,28 +1158,34 @@
           }
         }
       });
-    }, { rootMargin: "280px 0px" });
+    }, { rootMargin: "260px 0px" });
 
+    // --- UTILITIES ---
     function cssVar(name) {
       return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     }
     function fmtNum(n) {
-      return Number(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
     function fmtCompact(n) {
-      if (n >= 1000) return Number(n).toLocaleString("en-IN", { maximumFractionDigits: 1 });
-      return Number(n).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+      const v = Number(n || 0);
+      if (v >= 1000) return v.toLocaleString("en-IN", { maximumFractionDigits: 1 });
+      return v.toLocaleString("en-IN", { maximumFractionDigits: 2 });
     }
     function fmtVol(v) {
       if (v >= 1e7) return (v / 1e7).toFixed(2) + "Cr";
       if (v >= 1e5) return (v / 1e5).toFixed(2) + "L";
       if (v >= 1e3) return (v / 1e3).toFixed(1) + "K";
-      return String(Math.round(v));
+      return String(Math.round(v || 0));
     }
     function fmtDateShort(iso) {
       if (!iso) return "";
       const [y, m, d] = iso.split("-");
       return `${Number(d)} ${MONTHS[Number(m) - 1]} ${y.slice(2)}`;
+    }
+    function fmtRetSigned(v) {
+      const n = Number(v || 0);
+      return `${n > 0 ? "+" : ""}${n.toFixed(1)}%`;
     }
     function rsClass(rs) {
       if (rs == null) return "rs-mid";
@@ -805,56 +1195,131 @@
       return "rs-weak";
     }
     function getBars(row) {
-      return row.bars || (barsMap && barsMap[row.symbol]) || [];
+      return (row.bars && row.bars.length) ? row.bars : (barsMap[row.symbol] || []);
     }
 
-    function calcEMA(bars, period) {
-      const n = bars.length;
-      const out = new Array(n).fill(null);
-      if (n < period) return out;
-      const k = 2 / (period + 1);
-      let ema = 0;
-      for (let i = 0; i < period; i++) ema += bars[i][4];
-      ema /= period;
-      out[period - 1] = ema;
-      for (let i = period; i < n; i++) {
-        ema = bars[i][4] * k + ema * (1 - k);
-        out[i] = ema;
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2300);
+    }
+
+    function copyTextSafe(text) {
+      if (!text) return false;
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch (_) { ok = false; }
+      document.body.removeChild(ta);
+      return ok;
+    }
+
+    function collectSectorCopySymbols() {
+      const seen = new Set();
+      const syms = [];
+      for (const sec of filteredRows) {
+        const pool = (sec.leaders || []).filter(s => s.rs >= 75 || (s.setups && s.setups.length));
+        const src = pool.length ? pool : (sec.leaders || []);
+        for (const st of src) {
+          if (st && st.symbol && !seen.has(st.symbol)) {
+            seen.add(st.symbol);
+            syms.push(st.symbol);
+          }
+        }
       }
-      return out;
+      return syms;
     }
 
-    function calcSMA(bars, period) {
+    function updateCopyBtnLabel() {
+      const cntEl = document.getElementById("copyCnt");
+      if (!cntEl) return;
+      if (activeMode === "SEC") {
+        const syms = collectSectorCopySymbols();
+        cntEl.textContent = syms.length ? `(${syms.length})` : "";
+      } else {
+        cntEl.textContent = filteredRows.length ? `(${filteredRows.length})` : "";
+      }
+    }
+
+    let copyResetTimer = null;
+    function copyWholeList(format = "tv") {
+      let symbols = [];
+      let label = "";
+
+      if (format === "saved") {
+        symbols = [...savedSet];
+        label = "saved watchlist (TradingView NSE: format)";
+      } else if (activeMode === "SEC") {
+        symbols = collectSectorCopySymbols();
+        label = "top sector leaders";
+      } else {
+        const seen = new Set();
+        for (const r of filteredRows) {
+          if (r.symbol && !seen.has(r.symbol)) {
+            seen.add(r.symbol);
+            symbols.push(r.symbol);
+          }
+        }
+        label = format === "tv" ? "TradingView format" : (format === "comma" ? "comma-separated" : "one per line");
+      }
+
+      if (!symbols.length) {
+        showToast("Nothing to copy in current view.");
+        return;
+      }
+
+      let output = "";
+      if (format === "comma") output = symbols.join(",");
+      else if (format === "lines") output = symbols.join("\n");
+      else output = symbols.map(s => `NSE:${s}`).join(",");
+
+      if (copyTextSafe(output)) {
+        const btn = document.getElementById("copyAllBtn");
+        btn.classList.add("copied");
+        btn.textContent = `✓ Copied ${symbols.length}`;
+        clearTimeout(copyResetTimer);
+        copyResetTimer = setTimeout(() => {
+          btn.classList.remove("copied");
+          btn.innerHTML = `Copy All <span id="copyCnt"></span>`;
+          updateCopyBtnLabel();
+        }, 1800);
+        showToast(`Copied ${symbols.length} symbol${symbols.length === 1 ? "" : "s"} — ${label}`);
+      } else {
+        showToast("Clipboard copy blocked by browser.");
+      }
+    }
+
+    // --- CHART ENGINE ---
+    function computeVolAvgAndEma(bars) {
       const n = bars.length;
-      const out = new Array(n).fill(null);
-      let sum = 0;
+      const avgVol = new Array(n).fill(0);
+      const ema20 = new Array(n).fill(null);
+      let sumV = 0;
       for (let i = 0; i < n; i++) {
-        sum += bars[i][4];
-        if (i >= period) sum -= bars[i - period][4];
-        if (i >= period - 1) out[i] = sum / period;
+        sumV += bars[i][5];
+        if (i >= 50) sumV -= bars[i - 50][5];
+        avgVol[i] = sumV / Math.min(i + 1, 50);
       }
-      return out;
-    }
-
-    function calcVolAvg(bars, period = 50) {
-      const n = bars.length;
-      const out = new Array(n).fill(0);
-      let sum = 0;
-      for (let i = 0; i < n; i++) {
-        sum += bars[i][5];
-        if (i >= period) sum -= bars[i - period][5];
-        out[i] = sum / Math.min(i + 1, period);
+      if (n >= 20) {
+        const k = 2 / 21;
+        let ema = 0;
+        for (let i = 0; i < 20; i++) ema += bars[i][4];
+        ema /= 20;
+        ema20[19] = ema;
+        for (let i = 20; i < n; i++) {
+          ema = bars[i][4] * k + ema * (1 - k);
+          ema20[i] = ema;
+        }
       }
-      return out;
-    }
-
-    function getLegendHtml(mode) {
-      if (mode === "VF") return `<span style="color:var(--ema-vf)">— 20 EMA</span><span style="color:var(--vol-avg)">— 50D Vol</span>`;
-      if (mode === "VCP") return `<span style="color:var(--sma50)">— 50</span><span style="color:var(--sma150)">— 150</span><span style="color:var(--sma200)">— 200</span>`;
-      if (mode === "HTF") return `<span style="color:var(--ema10)">— 10 EMA</span><span style="color:var(--ema20)">— 20 EMA</span>`;
-      if (mode === "EP") return `<span style="color:var(--ema10)">— 10 EMA</span><span style="color:var(--ema20)">— 20 EMA</span>`;
-      if (mode === "HR") return `<span style="color:var(--sma50)">— 50 SMA</span><span style="color:var(--hvq)">— Ceiling</span>`;
-      return "";
+      return { avgVol, ema20 };
     }
 
     function updateTape(el, bars, avgVol, idx, mode) {
@@ -866,6 +1331,13 @@
       const cls = chg >= 0 ? "up" : "down";
       const sgn = chg > 0 ? "+" : "";
 
+      let legendHtml = `<span style="color:var(--ema)">— 20 EMA</span><span style="color:var(--vol-avg)">— 50D Vol</span>`;
+      if (mode === "VCP") {
+        legendHtml = `<span style="color:var(--sma50)">— 50</span><span style="color:var(--sma150)">— 150</span><span style="color:var(--sma200)">— 200</span>`;
+      } else if (mode === "HR" || mode === "TR") {
+        legendHtml = `<span style="color:var(--sma50)">— 50 SMA</span><span style="color:var(--vol-avg)">— 50D Vol</span>`;
+      }
+
       el.innerHTML = `
         <div class="tape-left">
           <strong>${fmtDateShort(b[0])}</strong>
@@ -875,11 +1347,11 @@
           <span>C <strong class="${cls}">${fmtNum(b[4])} (${sgn}${chg.toFixed(2)}%)</strong></span>
           <span>V <strong>${fmtVol(b[5])}</strong> (${rel.toFixed(1)}×)</span>
         </div>
-        <div class="tape-legend">${getLegendHtml(mode)}</div>
+        <div class="tape-legend">${legendHtml}</div>
       `;
     }
 
-    function attachChart(wrap, tapeEl, row, mode) {
+    function attachChart(wrap, tapeEl, row, mode, activeTrTfGetter) {
       const bars = getBars(row);
       if (!bars || bars.length < 5) {
         wrap.innerHTML = `<div class="chart-fallback">Chart candles missing in data.json.<br/>Run the GitHub Action workflow once.</div>`;
@@ -887,43 +1359,24 @@
       }
 
       const canvas = document.createElement("canvas");
+      wrap.innerHTML = "";
       wrap.appendChild(canvas);
 
-      const avgVol = calcVolAvg(bars, 50);
-      const ema10 = (mode === "HTF" || mode === "EP") ? calcEMA(bars, 10) : null;
-      const ema20 = (mode === "VF" || mode === "HTF" || mode === "EP") ? calcEMA(bars, 20) : null;
-      const hrSma50 = mode === "HR" ? (row.sma50 || calcSMA(bars, 50)) : null;
-
+      const { avgVol, ema20 } = computeVolAvgAndEma(bars);
       updateTape(tapeEl, bars, avgVol, bars.length - 1, mode);
 
       const dateToIdx = new Map();
       bars.forEach((b, idx) => dateToIdx.set(b[0], idx));
 
-      const eventIdx = mode === "VF" ? (dateToIdx.get(row.event_date) ?? -1) : (mode === "EP" ? (dateToIdx.get(row.ep_date) ?? -1) : -1);
-
-      let minP = Infinity, maxP = -Infinity, maxV = 0;
-      for (let i = 0; i < bars.length; i++) {
-        if (bars[i][3] < minP) minP = bars[i][3];
-        if (bars[i][2] > maxP) maxP = bars[i][2];
-        if (bars[i][5] > maxV) maxV = bars[i][5];
-      }
-      if (mode === "VCP" || mode === "HTF") {
-        if (row.pivot > maxP) maxP = row.pivot;
-      }
-      if (mode === "EP") {
-        if (row.ep_high > maxP) maxP = row.ep_high;
-        if (row.ep_low < minP) minP = row.ep_low;
-      }
-      if (mode === "HR" && row.resistance) {
-        if (row.resistance * 1.015 > maxP) maxP = row.resistance * 1.015;
+      function getCurrentTrObj() {
+        if (mode !== "TR") return null;
+        const tf = activeTrTfGetter ? activeTrTfGetter() : row.primary_tf;
+        return row[tf.toLowerCase()] || row.monthly || row.weekly || row.daily;
       }
 
-      const pSpan = maxP - minP || maxP * 0.05 || 1;
-      const yMin = minP - pSpan * 0.07;
-      const yMax = maxP + pSpan * 0.10;
-
-      function drawLineSeries(ctx, arr, color, width, alpha, xOf, yOf) {
-        if (!arr) return;
+      function drawLineSeries(ctx, arr, color, width, alpha, xOf, yOf, yMin) {
+        if (!arr || !arr.length) return;
+        const offset = bars.length - arr.length;
         ctx.save();
         ctx.strokeStyle = color;
         ctx.lineWidth = width;
@@ -932,26 +1385,14 @@
         let started = false;
         for (let i = 0; i < arr.length; i++) {
           const val = arr[i];
-          if (val == null || val < yMin * 0.8) continue;
-          const x = xOf(i), y = yOf(val);
+          const bi = i + offset;
+          if (val == null || bi < 0 || bi >= bars.length || val < yMin * 0.85) continue;
+          const x = xOf(bi), y = yOf(val);
           if (!started) { ctx.moveTo(x, y); started = true; }
           else ctx.lineTo(x, y);
         }
         ctx.stroke();
         ctx.restore();
-      }
-
-      function drawRightPill(ctx, W, padRight, priceTop, priceBottom, yPos, priceVal, bgColor) {
-        const tagY = Math.max(priceTop + 8, Math.min(priceBottom - 8, yPos));
-        ctx.fillStyle = bgColor;
-        ctx.beginPath();
-        ctx.roundRect(W - padRight + 2, tagY - 7.5, padRight - 4, 15, 3);
-        ctx.fill();
-        ctx.fillStyle = "#ffffff";
-        ctx.font = '700 8.8px "Montserrat", sans-serif';
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(fmtCompact(priceVal), W - padRight / 2, tagY + 0.5);
       }
 
       function draw(hoverIdx = -1) {
@@ -976,11 +1417,46 @@
         const cCross = cssVar("--crosshair");
         const cVavg = cssVar("--vol-avg");
 
+        const trObj = getCurrentTrObj();
+        const trTf = activeTrTfGetter ? activeTrTfGetter() : row.primary_tf;
+
         let accentColor = cssVar("--hv52");
         if (mode === "VF") accentColor = row.tier === "HVE" ? cssVar("--hve") : (row.tier === "HV52W" ? cssVar("--hv52") : cssVar("--hvq"));
-        else if (mode === "VCP" || mode === "HTF") accentColor = row.status === "BREAKOUT" ? cssVar("--bo") : (row.status === "PIVOT_READY" ? cssVar("--ready") : cssVar("--form"));
-        else if (mode === "EP") accentColor = row.status === "FRESH_EP" ? cssVar("--bo") : (row.status === "HOLDING_EP" ? cssVar("--ready") : cssVar("--form"));
-        else if (mode === "HR") accentColor = row.status === "BREAKOUT" ? cssVar("--bo") : cssVar("--hvq");
+        else if (mode === "VCP" || mode === "HTF" || mode === "HR") {
+          accentColor = row.status === "BREAKOUT" ? cssVar("--bo") : ((row.status === "PIVOT_READY" || row.status === "AT_RESISTANCE") ? cssVar("--ready") : cssVar("--form"));
+        } else if (mode === "EP") accentColor = cssVar("--ep");
+        else if (mode === "TR") accentColor = trTf === "MONTHLY" ? cssVar("--tr-m") : (trTf === "WEEKLY" ? cssVar("--tr-w") : cssVar("--tr-d"));
+
+        // Determine reference price & vertical scale
+        const eventIdx = mode === "VF" ? (dateToIdx.get(row.event_date) ?? -1) : (mode === "EP" ? (dateToIdx.get(row.ep_date) ?? -1) : -1);
+        let refPrice = null;
+        if (mode === "VF") refPrice = eventIdx >= 0 ? bars[eventIdx][2] : row.event_close;
+        else if (mode === "VCP" || mode === "HTF") refPrice = row.pivot;
+        else if (mode === "EP") refPrice = row.ep_high;
+        else if (mode === "HR") refPrice = row.resistance;
+        else if (mode === "TR" && trObj) refPrice = trObj.box_high;
+
+        let minP = Infinity, maxP = -Infinity, maxV = 0;
+        for (let i = 0; i < bars.length; i++) {
+          if (bars[i][3] < minP) minP = bars[i][3];
+          if (bars[i][2] > maxP) maxP = bars[i][2];
+          if (bars[i][5] > maxV) maxV = bars[i][5];
+          if ((mode === "VF" || mode === "HTF" || mode === "EP") && ema20[i] != null) {
+            minP = Math.min(minP, ema20[i]);
+            maxP = Math.max(maxP, ema20[i]);
+          }
+        }
+        if (refPrice != null) {
+          maxP = Math.max(maxP, refPrice);
+          minP = Math.min(minP, refPrice);
+        }
+        if (mode === "EP" && row.ep_low) minP = Math.min(minP, row.ep_low);
+        if (mode === "HTF" && row.flag_low) minP = Math.min(minP, row.flag_low);
+        if (mode === "TR" && trObj) minP = Math.min(minP, trObj.box_low);
+
+        const pSpan = maxP - minP || maxP * 0.05 || 1;
+        const yMin = minP - pSpan * 0.07;
+        const yMax = maxP + pSpan * 0.09;
 
         const padTop = 8, padLeft = 4, padRight = 56, padBottom = 20;
         const volH = 50, gapH = 10;
@@ -996,74 +1472,43 @@
         const yOf = (p) => priceTop + ((yMax - p) / (yMax - yMin)) * priceH;
         const yVol = (v) => volBottom - (maxV > 0 ? (v / maxV) * volH : 0);
 
-        // --- MODE-SPECIFIC BACKGROUND SHADING ---
+        // Mode-specific background shading
         if (mode === "VF" && eventIdx >= 0) {
           const spot = row.tier === "HVE" ? cssVar("--spotlight-hve") : (row.tier === "HV52W" ? cssVar("--spotlight-hv52") : cssVar("--spotlight-hvq"));
           const bandW = Math.max(7, step * 2.2);
           ctx.fillStyle = spot;
           ctx.fillRect(xOf(eventIdx) - bandW / 2, priceTop, bandW, volBottom - priceTop);
-        }
-
-        if (mode === "EP" && eventIdx >= 0) {
-          const bandW = Math.max(7, step * 2.4);
+        } else if (mode === "EP" && eventIdx >= 0) {
+          const bandW = Math.max(8, step * 2.4);
           ctx.fillStyle = cssVar("--spotlight-ep");
           ctx.fillRect(xOf(eventIdx) - bandW / 2, priceTop, bandW, volBottom - priceTop);
-        }
-
-        if (mode === "VCP" && row.base_start && dateToIdx.has(row.base_start)) {
-          const bx = xOf(dateToIdx.get(row.base_start)) - step / 2;
+        } else if (mode === "VCP" && dateToIdx.has(row.base_start)) {
           ctx.fillStyle = cssVar("--vcp-shade");
+          const bx = xOf(dateToIdx.get(row.base_start)) - step / 2;
           ctx.fillRect(bx, priceTop, (W - padRight) - bx, priceBottom - priceTop);
+        } else if (mode === "HTF" && dateToIdx.has(row.flag_start)) {
+          const fx = xOf(dateToIdx.get(row.flag_start)) - step / 2;
+          const fyTop = yOf(row.pivot);
+          const fyBot = yOf(row.flag_low);
+          ctx.fillStyle = cssVar("--flag-shade");
+          ctx.fillRect(fx, fyTop, (W - padRight) - fx, Math.max(4, fyBot - fyTop));
+        } else if (mode === "TR" && trObj) {
+          const sIdx = dateToIdx.has(trObj.start_date) ? dateToIdx.get(trObj.start_date) : Math.max(0, bars.length - 12);
+          const bx = xOf(sIdx) - step / 2;
+          const byTop = yOf(trObj.box_high);
+          const byBot = yOf(trObj.box_low);
+          ctx.fillStyle = cssVar("--tr-shade");
+          ctx.fillRect(bx, byTop, (W - padRight) - bx, Math.max(4, byBot - byTop));
+          ctx.save();
+          ctx.strokeStyle = accentColor;
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 2]);
+          ctx.strokeRect(bx, byTop, (W - padRight) - bx, Math.max(4, byBot - byTop));
+          ctx.restore();
         }
 
-        if (mode === "HTF") {
-          const pStart = dateToIdx.get(row.pole_start);
-          const fStart = dateToIdx.get(row.flag_start);
-          if (pStart != null && fStart != null && fStart > pStart) {
-            const x1 = xOf(pStart), x2 = xOf(fStart);
-            ctx.fillStyle = cssVar("--htf-pole");
-            ctx.fillRect(x1, priceTop, x2 - x1, priceBottom - priceTop);
-
-            // Subtle emerald diagonal along flagpole
-            ctx.save();
-            ctx.strokeStyle = cUp;
-            ctx.globalAlpha = 0.65;
-            ctx.lineWidth = 1.4;
-            ctx.setLineDash([3, 3]);
-            ctx.beginPath();
-            ctx.moveTo(x1, yOf(row.pole_low));
-            ctx.lineTo(x2, yOf(row.pivot));
-            ctx.stroke();
-            ctx.restore();
-
-            // Pole gain label
-            ctx.fillStyle = cUp;
-            ctx.font = '700 9.5px "Montserrat", sans-serif';
-            ctx.textAlign = "center";
-            ctx.textBaseline = "bottom";
-            ctx.fillText(`+${row.pole_gain_pct}%`, (x1 + x2) / 2, Math.max(priceTop + 14, yOf((row.pole_low + row.pivot) / 2) - 4));
-          }
-          if (fStart != null) {
-            const fx = xOf(fStart) - step / 2;
-            const fy1 = yOf(row.pivot);
-            const fy2 = yOf(row.flag_low);
-            ctx.fillStyle = cssVar("--htf-flag");
-            ctx.fillRect(fx, fy1, (W - padRight) - fx, Math.max(4, fy2 - fy1));
-          }
-        }
-
-        if (mode === "HR" && row.resistance) {
-          const startDate = (row.touch_dates && row.touch_dates.length) ? row.touch_dates[0] : bars[0][0];
-          const sIdx = dateToIdx.get(startDate) ?? 0;
-          const sx = xOf(sIdx) - step / 2;
-          const yTopBand = yOf(row.resistance * 1.012);
-          const yBotBand = yOf(row.resistance * 0.988);
-          ctx.fillStyle = cssVar("--hr-band");
-          ctx.fillRect(sx, yTopBand, (W - padRight) - sx, Math.max(4, yBotBand - yTopBand));
-        }
-
-        // --- GRID & AXES ---
-        ctx.font = '500 9.2px "Montserrat", sans-serif';
+        // Price Grid & Right Y-Axis
+        ctx.font = '500 9.5px "Montserrat", sans-serif';
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
         for (let t = 0; t <= 4; t++) {
@@ -1079,6 +1524,7 @@
           ctx.fillText(fmtCompact(val), W - padRight + 6, y);
         }
 
+        // Pane separator & X-axis dates
         ctx.strokeStyle = cAxis;
         ctx.lineWidth = 1;
         ctx.beginPath();
@@ -1097,21 +1543,81 @@
           if (bars[idx]) ctx.fillText(fmtDateShort(bars[idx][0]), xOf(idx), volBottom + 5);
         }
 
-        // --- MOVING AVERAGES ---
-        if (mode === "VF") {
-          drawLineSeries(ctx, ema20, cssVar("--ema-vf"), 1.25, 0.85, xOf, yOf);
-        } else if (mode === "VCP") {
-          drawLineSeries(ctx, row.sma200, cssVar("--sma200"), 1.2, 0.72, xOf, yOf);
-          drawLineSeries(ctx, row.sma150, cssVar("--sma150"), 1.15, 0.68, xOf, yOf);
-          drawLineSeries(ctx, row.sma50, cssVar("--sma50"), 1.35, 0.88, xOf, yOf);
-        } else if (mode === "HTF" || mode === "EP") {
-          drawLineSeries(ctx, ema20, cssVar("--ema20"), 1.2, 0.80, xOf, yOf);
-          drawLineSeries(ctx, ema10, cssVar("--ema10"), 1.3, 0.90, xOf, yOf);
-        } else if (mode === "HR") {
-          drawLineSeries(ctx, hrSma50, cssVar("--sma50"), 1.3, 0.85, xOf, yOf);
+        // Primary reference line + right-axis pill
+        if (refPrice != null) {
+          const rY = Math.round(yOf(refPrice)) + 0.5;
+          let lineStart = padLeft;
+          if (mode === "VCP" && dateToIdx.has(row.base_start)) lineStart = xOf(dateToIdx.get(row.base_start));
+          else if (mode === "HTF" && dateToIdx.has(row.flag_start)) lineStart = xOf(dateToIdx.get(row.flag_start));
+          else if (mode === "EP" && eventIdx >= 0) lineStart = xOf(eventIdx);
+          else if (mode === "HR" && row.touch_dates && row.touch_dates.length && dateToIdx.has(row.touch_dates[0])) {
+            lineStart = xOf(dateToIdx.get(row.touch_dates[0]));
+          } else if (mode === "TR" && trObj && dateToIdx.has(trObj.start_date)) {
+            lineStart = xOf(dateToIdx.get(trObj.start_date));
+          }
+
+          ctx.save();
+          ctx.strokeStyle = accentColor;
+          ctx.globalAlpha = 0.85;
+          ctx.lineWidth = mode === "HR" ? 1.5 : 1.15;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.moveTo(lineStart, rY);
+          ctx.lineTo(W - padRight, rY);
+          ctx.stroke();
+          ctx.restore();
+
+          const tagY = Math.max(priceTop + 7, Math.min(priceBottom - 7, rY));
+          ctx.fillStyle = accentColor;
+          ctx.beginPath();
+          ctx.roundRect(W - padRight + 2, tagY - 7.5, padRight - 4, 15, 3);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.font = '700 9px "Montserrat", sans-serif';
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(fmtCompact(refPrice), W - padRight / 2, tagY + 0.5);
         }
 
-        // --- CANDLESTICKS ---
+        // Secondary support / stop lines (EP low or HTF flag low)
+        if (mode === "EP" && row.ep_low && eventIdx >= 0) {
+          const lY = Math.round(yOf(row.ep_low)) + 0.5;
+          ctx.save();
+          ctx.strokeStyle = cDown;
+          ctx.globalAlpha = 0.72;
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.moveTo(xOf(eventIdx), lY);
+          ctx.lineTo(W - padRight, lY);
+          ctx.stroke();
+          ctx.restore();
+        } else if (mode === "HTF" && row.flag_low && dateToIdx.has(row.flag_start)) {
+          const lY = Math.round(yOf(row.flag_low)) + 0.5;
+          ctx.save();
+          ctx.strokeStyle = cDown;
+          ctx.globalAlpha = 0.6;
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.moveTo(xOf(dateToIdx.get(row.flag_start)), lY);
+          ctx.lineTo(W - padRight, lY);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Moving Averages
+        if (mode === "VCP") {
+          drawLineSeries(ctx, row.sma200, cssVar("--sma200"), 1.2, 0.72, xOf, yOf, yMin);
+          drawLineSeries(ctx, row.sma150, cssVar("--sma150"), 1.15, 0.68, xOf, yOf, yMin);
+          drawLineSeries(ctx, row.sma50, cssVar("--sma50"), 1.35, 0.88, xOf, yOf, yMin);
+        } else if (mode === "HR" || mode === "TR") {
+          drawLineSeries(ctx, row.sma50, cssVar("--sma50"), 1.3, 0.82, xOf, yOf, yMin);
+        } else {
+          drawLineSeries(ctx, ema20, cssVar("--ema"), 1.25, 0.82, xOf, yOf, yMin);
+        }
+
+        // Candlesticks
         for (let i = 0; i < bars.length; i++) {
           const [, o, h, l, c] = bars[i];
           const color = c >= o ? cUp : cDown;
@@ -1127,175 +1633,91 @@
           ctx.fillRect(xOf(i) - candleW / 2, Math.min(yo, yc), candleW, Math.max(1.2, Math.abs(yc - yo)));
         }
 
-        // --- MODE-SPECIFIC PRICE OVERLAYS & RIGHT-AXIS PILLS ---
-        if (mode === "VF") {
-          const refP = eventIdx >= 0 ? bars[eventIdx][2] : row.event_close;
-          const rY = Math.round(yOf(refP)) + 0.5;
+        // VCP contraction bowls
+        if (mode === "VCP" && row.contractions && row.contractions.length) {
+          const curveColor = cssVar("--vcp-curve");
           ctx.save();
-          ctx.strokeStyle = accentColor;
-          ctx.globalAlpha = 0.8;
-          ctx.lineWidth = 1.1;
-          ctx.setLineDash([4, 3]);
-          ctx.beginPath();
-          ctx.moveTo(padLeft, rY);
-          ctx.lineTo(W - padRight, rY);
-          ctx.stroke();
+          ctx.strokeStyle = curveColor;
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([2, 2]);
+          ctx.font = '700 9px "Montserrat", sans-serif';
+          ctx.textAlign = "center";
+
+          row.contractions.forEach((con, idxC) => {
+            const pIdx = dateToIdx.get(con.p_date);
+            const tIdx = dateToIdx.get(con.t_date);
+            if (pIdx == null || tIdx == null) return;
+            const px = xOf(pIdx), py = yOf(con.p_price);
+            const tx = xOf(tIdx), ty = yOf(con.t_price);
+            const nextCon = row.contractions[idxC + 1];
+            const endX = nextCon && dateToIdx.has(nextCon.p_date)
+              ? xOf(dateToIdx.get(nextCon.p_date))
+              : Math.min(W - padRight - 2, tx + Math.max(10, (tx - px) * 0.7));
+            const endY = nextCon && dateToIdx.has(nextCon.p_date) ? yOf(nextCon.p_price) : yOf(bars[bars.length - 1][4]);
+
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.quadraticCurveTo(tx, Math.min(priceBottom - 4, ty + 14), endX, endY);
+            ctx.stroke();
+
+            ctx.fillStyle = curveColor;
+            ctx.beginPath();
+            ctx.arc(tx, ty, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.textBaseline = "top";
+            ctx.fillText(`-${con.depth}%`, tx, Math.min(priceBottom - 11, ty + 4));
+          });
           ctx.restore();
-          drawRightPill(ctx, W, padRight, priceTop, priceBottom, rY, refP, accentColor);
         }
 
-        if (mode === "VCP") {
-          const rY = Math.round(yOf(row.pivot)) + 0.5;
-          const lineStart = row.base_start && dateToIdx.has(row.base_start) ? xOf(dateToIdx.get(row.base_start)) : padLeft;
+        // HTF Pole highlight line
+        if (mode === "HTF" && dateToIdx.has(row.pole_start) && dateToIdx.has(row.flag_start)) {
+          const p1x = xOf(dateToIdx.get(row.pole_start)), p1y = yOf(row.pole_low);
+          const p2x = xOf(dateToIdx.get(row.flag_start)), p2y = yOf(row.pivot);
           ctx.save();
-          ctx.strokeStyle = accentColor;
-          ctx.globalAlpha = 0.82;
-          ctx.lineWidth = 1.15;
-          ctx.setLineDash([4, 3]);
-          ctx.beginPath();
-          ctx.moveTo(lineStart, rY);
-          ctx.lineTo(W - padRight, rY);
-          ctx.stroke();
-          ctx.restore();
-          drawRightPill(ctx, W, padRight, priceTop, priceBottom, rY, row.pivot, accentColor);
-
-          // Contraction bowls
-          if (row.contractions && row.contractions.length) {
-            const curveColor = cssVar("--vcp-curve");
-            ctx.save();
-            ctx.strokeStyle = curveColor;
-            ctx.lineWidth = 1.5;
-            ctx.setLineDash([2, 2]);
-            ctx.font = '700 8.8px "Montserrat", sans-serif';
-            ctx.textAlign = "center";
-            row.contractions.forEach((con, idxC) => {
-              const pIdx = dateToIdx.get(con.p_date);
-              const tIdx = dateToIdx.get(con.t_date);
-              if (pIdx == null || tIdx == null) return;
-              const px = xOf(pIdx), py = yOf(con.p_price);
-              const tx = xOf(tIdx), ty = yOf(con.t_price);
-              const nextCon = row.contractions[idxC + 1];
-              const endX = nextCon && dateToIdx.has(nextCon.p_date)
-                ? xOf(dateToIdx.get(nextCon.p_date))
-                : Math.min(W - padRight - 2, tx + Math.max(10, (tx - px) * 0.7));
-              const endY = nextCon && dateToIdx.has(nextCon.p_date) ? yOf(nextCon.p_price) : yOf(bars[bars.length - 1][4]);
-
-              ctx.beginPath();
-              ctx.moveTo(px, py);
-              ctx.quadraticCurveTo(tx, Math.min(priceBottom - 4, ty + 14), endX, endY);
-              ctx.stroke();
-              ctx.fillStyle = curveColor;
-              ctx.beginPath();
-              ctx.arc(tx, ty, 2.5, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.textBaseline = "top";
-              ctx.fillText(`-${con.depth}%`, tx, Math.min(priceBottom - 11, ty + 4));
-            });
-            ctx.restore();
-          }
-        }
-
-        if (mode === "HTF") {
-          const rY = Math.round(yOf(row.pivot)) + 0.5;
-          const fStart = dateToIdx.get(row.flag_start);
-          const lineStart = fStart != null ? xOf(fStart) : padLeft;
-          ctx.save();
-          ctx.strokeStyle = accentColor;
-          ctx.globalAlpha = 0.85;
-          ctx.lineWidth = 1.2;
-          ctx.setLineDash([4, 3]);
-          ctx.beginPath();
-          ctx.moveTo(lineStart, rY);
-          ctx.lineTo(W - padRight, rY);
-          ctx.stroke();
-          ctx.restore();
-          drawRightPill(ctx, W, padRight, priceTop, priceBottom, rY, row.pivot, accentColor);
-        }
-
-        if (mode === "EP") {
-          const startX = eventIdx >= 0 ? xOf(eventIdx) : padLeft;
-          const hiY = Math.round(yOf(row.ep_high)) + 0.5;
-          const loY = Math.round(yOf(row.ep_low)) + 0.5;
-
-          ctx.save();
-          ctx.lineWidth = 1.15;
-          ctx.setLineDash([4, 3]);
-          // EP High line (emerald)
           ctx.strokeStyle = cUp;
-          ctx.globalAlpha = 0.85;
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([3, 2]);
           ctx.beginPath();
-          ctx.moveTo(startX, hiY);
-          ctx.lineTo(W - padRight, hiY);
-          ctx.stroke();
-          // EP Low support floor line (rose)
-          ctx.strokeStyle = cDown;
-          ctx.beginPath();
-          ctx.moveTo(startX, loY);
-          ctx.lineTo(W - padRight, loY);
+          ctx.moveTo(p1x, p1y);
+          ctx.lineTo(p2x, p2y);
           ctx.stroke();
           ctx.restore();
-
-          drawRightPill(ctx, W, padRight, priceTop, priceBottom, hiY, row.ep_high, cUp);
-          if (Math.abs(loY - hiY) > 16) {
-            drawRightPill(ctx, W, padRight, priceTop, priceBottom, loY, row.ep_low, cDown);
-          }
         }
 
-        if (mode === "HR" && row.resistance) {
-          const startDate = (row.touch_dates && row.touch_dates.length) ? row.touch_dates[0] : bars[0][0];
-          const sIdx = dateToIdx.get(startDate) ?? 0;
-          const sx = xOf(sIdx);
-          const rY = Math.round(yOf(row.resistance)) + 0.5;
-
+        // HR resistance touch dots
+        if (mode === "HR" && row.touch_dates && row.touch_prices) {
           ctx.save();
-          ctx.strokeStyle = accentColor;
-          ctx.lineWidth = 1.5;
-          ctx.setLineDash([5, 3]);
-          ctx.beginPath();
-          ctx.moveTo(sx, rY);
-          ctx.lineTo(W - padRight, rY);
-          ctx.stroke();
+          row.touch_dates.forEach((dt, idxT) => {
+            const bi = dateToIdx.get(dt);
+            if (bi == null) return;
+            const tx = xOf(bi), ty = yOf(row.touch_prices[idxT]);
+            ctx.fillStyle = accentColor;
+            ctx.beginPath();
+            ctx.arc(tx, ty, 3.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          });
           ctx.restore();
-
-          drawRightPill(ctx, W, padRight, priceTop, priceBottom, rY, row.resistance, accentColor);
-
-          // Glowing touch dots along ceiling
-          if (row.touch_dates && row.touch_prices) {
-            row.touch_dates.forEach((dt, k) => {
-              const tIdx = dateToIdx.get(dt);
-              if (tIdx == null) return;
-              const tx = xOf(tIdx);
-              const ty = yOf(row.touch_prices[k] ?? row.resistance);
-              ctx.save();
-              ctx.fillStyle = accentColor;
-              ctx.globalAlpha = 0.28;
-              ctx.beginPath();
-              ctx.arc(tx, ty, 6.5, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.globalAlpha = 1;
-              ctx.beginPath();
-              ctx.arc(tx, ty, 3, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.restore();
-            });
-          }
         }
 
-        // --- VOLUME HISTOGRAM ---
+        // Volume Histogram
         for (let i = 0; i < bars.length; i++) {
           const b = bars[i];
-          const isHighlight = (mode === "VF" || mode === "EP") && i === eventIdx;
+          const isEvent = (mode === "VF" || mode === "EP") && i === eventIdx;
           const isUp = b[4] >= b[1];
           const yTop = yVol(b[5]);
           const vh = Math.max(1.5, volBottom - yTop);
           ctx.save();
-          ctx.fillStyle = isHighlight ? (mode === "EP" ? cUp : accentColor) : (isUp ? cUp : cDown);
-          ctx.globalAlpha = isHighlight ? 0.96 : 0.36;
+          ctx.fillStyle = isEvent ? accentColor : (isUp ? cUp : cDown);
+          ctx.globalAlpha = isEvent ? 0.95 : 0.36;
           ctx.fillRect(xOf(i) - candleW / 2, yTop, candleW, vh);
           ctx.restore();
         }
 
-        // 50D Average Volume Overlay
+        // 50D Average Volume Line
         ctx.save();
         ctx.strokeStyle = cVavg;
         ctx.lineWidth = 1.1;
@@ -1309,7 +1731,7 @@
         ctx.stroke();
         ctx.restore();
 
-        // --- HOVER CROSSHAIR ---
+        // Crosshair
         if (hoverIdx >= 0 && hoverIdx < bars.length) {
           const hx = Math.round(xOf(hoverIdx)) + 0.5;
           const hy = Math.round(yOf(bars[hoverIdx][4])) + 0.5;
@@ -1345,6 +1767,7 @@
       });
     }
 
+    // --- CARD BUILDERS ---
     function wireSaveBtn(btn, symbol) {
       btn.addEventListener("click", () => {
         if (savedSet.has(symbol)) {
@@ -1358,23 +1781,26 @@
         }
         localStorage.setItem("ft_saved_syms", JSON.stringify([...savedSet]));
         updateCounts();
-        const viewingSaved =
+        const isSavedTab =
           (activeMode === "VF" && vfTier === "SAVED") ||
           (activeMode === "VCP" && vcpStatus === "SAVED") ||
           (activeMode === "HTF" && htfStatus === "SAVED") ||
           (activeMode === "EP" && epStatus === "SAVED") ||
-          (activeMode === "HR" && hrStatus === "SAVED");
-        if (viewingSaved) render(true);
+          (activeMode === "HR" && hrStatus === "SAVED") ||
+          (activeMode === "TR" && trTfFilter === "SAVED");
+        if (isSavedTab) render(true);
       });
     }
 
-    function buildCardShell({ row, accentClass, chipsHtml, dayChg, kpisHtml, footMetaHtml, mode }) {
+    function buildCardShell(row, accentClass, chipsHtml, kpisHtml, footLeftHtml, mode) {
       const card = document.createElement("article");
       card.className = "card";
-      const chgSign = dayChg > 0 ? "+" : "";
       const isSaved = savedSet.has(row.symbol);
+      const chg = row.day_chg_pct ?? 0;
+      const chgSign = chg > 0 ? "+" : "";
       const tvUrl = `https://www.tradingview.com/chart/?symbol=NSE%3A${encodeURIComponent(row.symbol)}`;
       const scrUrl = `https://www.screener.in/company/${encodeURIComponent(row.symbol)}/consolidated/`;
+      const subtitle = row.sector ? `${row.name || "NSE Equity"} · ${row.sector}` : (row.name || "NSE Equity");
 
       card.innerHTML = `
         <div class="card-accent ${accentClass}"></div>
@@ -1384,12 +1810,12 @@
               <span class="ticker">${row.symbol}</span>
               ${chipsHtml}
             </div>
-            <div class="company-name" title="${row.name || row.symbol}">${row.name || "NSE Equity"}</div>
+            <div class="company-name" title="${subtitle}">${subtitle}</div>
           </div>
           <div class="right-cluster">
             <div class="price-block">
               <div class="ltp">₹${fmtCompact(row.ltp)}</div>
-              <div class="chg ${dayChg >= 0 ? "up" : "down"}">${chgSign}${Number(dayChg).toFixed(2)}%</div>
+              <div class="chg ${chg >= 0 ? "up" : "down"}">${chgSign}${Number(chg).toFixed(2)}%</div>
             </div>
             <div class="rs-box ${rsClass(row.rs_rating)}" title="Relative Strength Rating (1–99)">
               <span class="rs-lbl">RS</span>
@@ -1403,9 +1829,9 @@
           <div class="chart-canvas-wrap"></div>
         </div>
         <div class="card-foot">
-          <div class="foot-meta">${footMetaHtml}</div>
+          <div class="foot-meta">${footLeftHtml}</div>
           <div class="foot-actions">
-            <button class="action-btn save-btn ${isSaved ? "saved" : ""}">${isSaved ? "★ Saved" : "☆ Save"}</button>
+            <button type="button" class="action-btn save-btn ${isSaved ? "saved" : ""}">${isSaved ? "★ Saved" : "☆ Save"}</button>
             <a class="action-btn" href="${tvUrl}" target="_blank" rel="noopener">TV ↗</a>
             <a class="action-btn" href="${scrUrl}" target="_blank" rel="noopener">SCR ↗</a>
           </div>
@@ -1413,150 +1839,305 @@
       `;
 
       wireSaveBtn(card.querySelector(".save-btn"), row.symbol);
-      attachChart(card.querySelector(".chart-canvas-wrap"), card.querySelector(".tape-readout"), row, mode);
+      if (mode !== "TR") {
+        attachChart(card.querySelector(".chart-canvas-wrap"), card.querySelector(".tape-readout"), row, mode);
+      }
       return card;
     }
 
     function buildVfCard(row) {
-      const bars = getBars(row);
-      const last = bars.length ? bars[bars.length - 1] : null;
-      const prev = bars.length > 1 ? bars[bars.length - 2] : null;
-      const dayChg = last && prev && prev[4] ? ((last[4] - prev[4]) / prev[4]) * 100 : row.day_chg_pct;
-      return buildCardShell({
-        row,
-        mode: "VF",
-        accentClass: `accent-${row.tier}`,
-        chipsHtml: `<span class="chip chip-${row.tier}">${row.tier}</span>`,
-        dayChg,
-        kpisHtml: `
-          <div class="kpi"><div class="kpi-k">Footprint</div><div class="kpi-v">${row.days_ago === 0 ? "Today" : row.days_ago + "d ago"}</div></div>
-          <div class="kpi"><div class="kpi-k">Vol Surge</div><div class="kpi-v">${row.vol_mult}× 50D</div></div>
-          <div class="kpi"><div class="kpi-k">Turnover</div><div class="kpi-v">₹${row.turnover_cr} Cr</div></div>
-          <div class="kpi"><div class="kpi-k">vs Event</div><div class="kpi-v ${row.dist_pct >= 0 ? "up" : "down"}">${row.dist_pct > 0 ? "+" : ""}${row.dist_pct}%</div></div>
-        `,
-        footMetaHtml: `
-          <span class="dot ${row.candle === "GREEN" ? "dot-up" : "dot-down"}"></span>
-          <span>Event: ${fmtDateShort(row.event_date)} (${row.day_chg_pct > 0 ? "+" : ""}${row.day_chg_pct}%)</span>
-          <span>·</span>
-          <span>${row.history_yrs}y hist</span>
-        `
-      });
+      const chips = `<span class="chip chip-${row.tier}">${row.tier}</span>`;
+      const kpis = `
+        <div class="kpi"><div class="kpi-k">Footprint</div><div class="kpi-v">${row.days_ago === 0 ? "Today" : row.days_ago + "d ago"}</div></div>
+        <div class="kpi"><div class="kpi-k">Vol Surge</div><div class="kpi-v">${row.vol_mult}× 50D</div></div>
+        <div class="kpi"><div class="kpi-k">Turnover</div><div class="kpi-v">₹${row.turnover_cr} Cr</div></div>
+        <div class="kpi"><div class="kpi-k">vs Event</div><div class="kpi-v ${row.dist_pct >= 0 ? "up" : "down"}">${row.dist_pct > 0 ? "+" : ""}${row.dist_pct}%</div></div>
+      `;
+      const foot = `
+        <span class="dot ${row.candle === "GREEN" ? "dot-up" : "dot-down"}"></span>
+        <span>Event: ${fmtDateShort(row.event_date)} (${row.day_chg_pct > 0 ? "+" : ""}${row.day_chg_pct}%)</span>
+        <span>·</span><span>${row.history_yrs}y hist</span>
+      `;
+      return buildCardShell(row, `accent-${row.tier}`, chips, kpis, foot, "VF");
     }
 
     function buildVcpCard(row) {
-      const distSign = row.dist_pivot_pct > 0 ? "+" : "";
-      const seqDepths = (row.contractions || []).map(c => `${c.depth}%`).join("→");
-      const seqDays = (row.contractions || []).map(c => `${c.days}d`).join("→");
-      return buildCardShell({
-        row,
-        mode: "VCP",
-        accentClass: `accent-${row.status}`,
-        chipsHtml: `
-          <span class="chip chip-${row.status}">${STATUS_LABEL[row.status] || row.status}</span>
-          <span class="chip chip-neutral">${row.t_count}T · ${row.base_weeks}w</span>
-          ${row.textbook ? `<span class="chip chip-good">TEXTBOOK</span>` : ""}
-        `,
-        dayChg: row.day_chg_pct,
-        kpisHtml: `
-          <div class="kpi"><div class="kpi-k">Contractions</div><div class="kpi-v">${seqDepths}</div></div>
-          <div class="kpi"><div class="kpi-k">Swings</div><div class="kpi-v">${seqDays}</div></div>
-          <div class="kpi"><div class="kpi-k">Vol Dry-Up</div><div class="kpi-v up">${row.vol_dry_ratio}× 50D</div></div>
-          <div class="kpi"><div class="kpi-k">Pivot</div><div class="kpi-v">₹${fmtCompact(row.pivot)} <span class="${row.dist_pivot_pct >= 0 ? "up" : ""}">(${distSign}${row.dist_pivot_pct}%)</span></div></div>
-        `,
-        footMetaHtml: `
-          <span>Prior <strong class="up">+${row.prior_uptrend_pct}%</strong></span>
-          <span>·</span>
-          <span>52WH <strong>${row.from_52w_high_pct}%</strong></span>
-          <span>·</span>
-          <span>200SMA ↑${row.sma200_up_months}m</span>
-        `
-      });
+      const tb = row.textbook ? `<span class="chip chip-textbook">TEXTBOOK</span>` : "";
+      const chips = `<span class="chip chip-${row.status}">${STATUS_LABEL[row.status] || row.status}</span><span class="chip chip-neutral">${row.t_count}T · ${row.base_weeks}w</span>${tb}`;
+      const seqD = (row.contractions || []).map(c => `${c.depth}%`).join("→");
+      const seqT = (row.contractions || []).map(c => `${c.days}d`).join("→");
+      const dSign = row.dist_pivot_pct > 0 ? "+" : "";
+      const kpis = `
+        <div class="kpi"><div class="kpi-k">Contractions</div><div class="kpi-v">${seqD}</div></div>
+        <div class="kpi"><div class="kpi-k">Swings</div><div class="kpi-v">${seqT}</div></div>
+        <div class="kpi"><div class="kpi-k">Vol Dry-Up</div><div class="kpi-v up">${row.vol_dry_ratio}× 50D</div></div>
+        <div class="kpi"><div class="kpi-k">Pivot</div><div class="kpi-v">₹${fmtCompact(row.pivot)} <span class="${row.dist_pivot_pct >= 0 ? "up" : ""}">(${dSign}${row.dist_pivot_pct}%)</span></div></div>
+      `;
+      const foot = `<span>Prior <strong class="up">+${row.prior_uptrend_pct}%</strong></span><span>·</span><span>52WH <strong>${row.from_52w_high_pct}%</strong></span><span>·</span><span>200SMA ↑${row.sma200_up_months}m</span>`;
+      return buildCardShell(row, `accent-${row.status}`, chips, kpis, foot, "VCP");
     }
 
     function buildHtfCard(row) {
-      const distSign = row.dist_pivot_pct > 0 ? "+" : "";
-      return buildCardShell({
-        row,
-        mode: "HTF",
-        accentClass: `accent-${row.status}`,
-        chipsHtml: `
-          <span class="chip chip-${row.status}">${STATUS_LABEL[row.status] || row.status}</span>
-          ${row.textbook ? `<span class="chip chip-good">100%+ TEXTBOOK</span>` : `<span class="chip chip-neutral">${row.flag_weeks}w FLAG</span>`}
-        `,
-        dayChg: row.day_chg_pct,
-        kpisHtml: `
-          <div class="kpi"><div class="kpi-k">Flagpole</div><div class="kpi-v up">+${row.pole_gain_pct}% / ${row.pole_days}d</div></div>
-          <div class="kpi"><div class="kpi-k">Flag Depth</div><div class="kpi-v">-${row.flag_depth_pct}% / ${row.flag_weeks}w</div></div>
-          <div class="kpi"><div class="kpi-k">Vol Dry-Up</div><div class="kpi-v up">${row.vol_contraction_ratio}× Pole</div></div>
-          <div class="kpi"><div class="kpi-k">Pivot</div><div class="kpi-v">₹${fmtCompact(row.pivot)} <span class="${row.dist_pivot_pct >= 0 ? "up" : ""}">(${distSign}${row.dist_pivot_pct}%)</span></div></div>
-        `,
-        footMetaHtml: `
-          <span>Pole low <strong>₹${fmtCompact(row.pole_low)}</strong></span>
-          <span>·</span>
-          <span>Flag low <strong>₹${fmtCompact(row.flag_low)}</strong></span>
-          <span>·</span>
-          <span>₹${row.avg_turnover_cr} Cr avg</span>
-        `
-      });
+      const tb = row.textbook ? `<span class="chip chip-textbook">100%+ PURE</span>` : "";
+      const chips = `<span class="chip chip-${row.status}">${STATUS_LABEL[row.status] || row.status}</span><span class="chip chip-neutral">${row.flag_weeks}w flag</span>${tb}`;
+      const dSign = row.dist_pivot_pct > 0 ? "+" : "";
+      const kpis = `
+        <div class="kpi"><div class="kpi-k">Flagpole</div><div class="kpi-v up">+${row.pole_gain_pct}% (${row.pole_days}d)</div></div>
+        <div class="kpi"><div class="kpi-k">Flag Depth</div><div class="kpi-v">-${row.flag_depth_pct}%</div></div>
+        <div class="kpi"><div class="kpi-k">Flag Vol</div><div class="kpi-v up">${row.vol_contraction_ratio}× pole</div></div>
+        <div class="kpi"><div class="kpi-k">Pivot</div><div class="kpi-v">₹${fmtCompact(row.pivot)} (${dSign}${row.dist_pivot_pct}%)</div></div>
+      `;
+      const foot = `<span>Pole Low ₹${fmtCompact(row.pole_low)}</span><span>·</span><span>Flag Low ₹${fmtCompact(row.flag_low)}</span><span>·</span><span>Avg ₹${row.avg_turnover_cr} Cr</span>`;
+      return buildCardShell(row, `accent-${row.status}`, chips, kpis, foot, "HTF");
     }
 
     function buildEpCard(row) {
-      const gapSign = row.ep_gap_pct > 0 ? "+" : "";
-      const p3mSign = row.prior_3m_pct > 0 ? "+" : "";
-      const distSign = row.dist_ep_close_pct > 0 ? "+" : "";
-      const epTypeLabel = row.ep_type === "NEGLECTED" ? "NEGLECTED" : (row.ep_type === "RANGE_BO" ? "RANGE BO" : "CATALYST");
-      const epTypeCls = row.ep_type === "NEGLECTED" ? "chip-violet" : "chip-neutral";
-      return buildCardShell({
-        row,
-        mode: "EP",
-        accentClass: `accent-${row.status}`,
-        chipsHtml: `
-          <span class="chip chip-${row.status}">${STATUS_LABEL[row.status] || row.status}</span>
-          <span class="chip ${epTypeCls}">${epTypeLabel}</span>
-        `,
-        dayChg: row.day_chg_pct,
-        kpisHtml: `
-          <div class="kpi"><div class="kpi-k">EP Move</div><div class="kpi-v up">+${row.ep_gain_pct}% / Gap ${gapSign}${row.ep_gap_pct}%</div></div>
-          <div class="kpi"><div class="kpi-k">EP Volume</div><div class="kpi-v">${row.ep_vol_mult}× 50D</div></div>
-          <div class="kpi"><div class="kpi-k">Prior 3M</div><div class="kpi-v">${p3mSign}${row.prior_3m_pct}%</div></div>
-          <div class="kpi"><div class="kpi-k">vs EP Close</div><div class="kpi-v ${row.dist_ep_close_pct >= 0 ? "up" : "down"}">${distSign}${row.dist_ep_close_pct}%</div></div>
-        `,
-        footMetaHtml: `
-          <span>EP: <strong>${fmtDateShort(row.ep_date)}</strong></span>
-          <span>·</span>
-          <span>Stop/Low <strong>₹${fmtCompact(row.ep_low)}</strong></span>
-          <span>·</span>
-          <span>Close Pos <strong>${row.close_range_pos}%</strong></span>
-          <span>·</span>
-          <span>₹${row.ep_turnover_cr} Cr</span>
-        `
-      });
+      const typeMap = { NEGLECTED: "NEGLECTED", RANGE_BO: "RANGE BO", CATALYST: "CATALYST" };
+      const chips = `<span class="chip chip-${row.status}">${STATUS_LABEL[row.status] || row.status}</span><span class="chip chip-ep">${typeMap[row.ep_type] || row.ep_type}</span>`;
+      const dSign = row.dist_ep_close_pct > 0 ? "+" : "";
+      const kpis = `
+        <div class="kpi"><div class="kpi-k">EP Day Gain</div><div class="kpi-v up">+${row.ep_gain_pct}%</div></div>
+        <div class="kpi"><div class="kpi-k">EP Vol Surge</div><div class="kpi-v">${row.ep_vol_mult}× 50D</div></div>
+        <div class="kpi"><div class="kpi-k">EP Stop Low</div><div class="kpi-v">₹${fmtCompact(row.ep_low)}</div></div>
+        <div class="kpi"><div class="kpi-k">vs EP Close</div><div class="kpi-v ${row.dist_ep_close_pct >= 0 ? "up" : "down"}">${dSign}${row.dist_ep_close_pct}%</div></div>
+      `;
+      const foot = `<span>EP: ${fmtDateShort(row.ep_date)} (${row.days_ago === 0 ? "Today" : row.days_ago + "d ago"})</span><span>·</span><span>Gap ${row.ep_gap_pct >= 0 ? "+" : ""}${row.ep_gap_pct}%</span><span>·</span><span>₹${row.ep_turnover_cr} Cr</span>`;
+      return buildCardShell(row, `accent-${row.status}`, chips, kpis, foot, "EP");
     }
 
     function buildHrCard(row) {
-      const distSign = row.dist_res_pct > 0 ? "+" : "";
-      return buildCardShell({
-        row,
-        mode: "HR",
-        accentClass: `accent-${row.status}`,
-        chipsHtml: `
-          <span class="chip chip-${row.status}">${STATUS_LABEL[row.status] || row.status}</span>
-          <span class="chip chip-neutral">${row.touches} TOUCHES</span>
-          ${row.higher_lows ? `<span class="chip chip-good">ASCENDING</span>` : ""}
-        `,
-        dayChg: row.day_chg_pct,
-        kpisHtml: `
-          <div class="kpi"><div class="kpi-k">Resistance</div><div class="kpi-v">₹${fmtCompact(row.resistance)}</div></div>
-          <div class="kpi"><div class="kpi-k">Distance</div><div class="kpi-v ${row.dist_res_pct >= 0 ? "up" : ""}">${distSign}${row.dist_res_pct}%</div></div>
-          <div class="kpi"><div class="kpi-k">Touches</div><div class="kpi-v">${row.touches}× / ${row.span_weeks}w</div></div>
-          <div class="kpi"><div class="kpi-k">Pressure</div><div class="kpi-v ${row.higher_lows ? "up" : ""}">${row.higher_lows ? "Higher Lows" : "Flat Base"}</div></div>
-        `,
-        footMetaHtml: `
-          <span>Today Vol <strong>${row.today_vol_ratio}× 50D</strong></span>
-          <span>·</span>
-          <span>Avg Turnover <strong>₹${row.avg_turnover_cr} Cr</strong></span>
-        `
+      const hl = row.higher_lows ? `<span class="chip chip-textbook">HL+</span>` : "";
+      const chips = `<span class="chip chip-${row.status}">${STATUS_LABEL[row.status] || row.status}</span><span class="chip chip-neutral">${row.touches} Touches</span>${hl}`;
+      const dSign = row.dist_res_pct > 0 ? "+" : "";
+      const kpis = `
+        <div class="kpi"><div class="kpi-k">Resistance</div><div class="kpi-v">₹${fmtCompact(row.resistance)}</div></div>
+        <div class="kpi"><div class="kpi-k">vs Wall</div><div class="kpi-v ${row.dist_res_pct >= 0 ? "up" : ""}">${dSign}${row.dist_res_pct}%</div></div>
+        <div class="kpi"><div class="kpi-k">Wall Span</div><div class="kpi-v">${row.span_weeks}w (${row.touches}x)</div></div>
+        <div class="kpi"><div class="kpi-k">Today Vol</div><div class="kpi-v">${row.today_vol_ratio}× 50D</div></div>
+      `;
+      const foot = `<span>${row.higher_lows ? "Ascending lows under wall" : "Flat horizontal ceiling"}</span><span>·</span><span>Avg ₹${row.avg_turnover_cr} Cr</span>`;
+      return buildCardShell(row, `accent-${row.status}`, chips, kpis, foot, "HR");
+    }
+
+    function buildTrCard(row) {
+      const availTfs = row.tfs || [];
+      let selectedTf = (trTfFilter === "DAILY" || trTfFilter === "WEEKLY" || trTfFilter === "MONTHLY") && availTfs.includes(trTfFilter)
+        ? trTfFilter
+        : (row.primary_tf || availTfs[0] || "DAILY");
+
+      const tfLabels = { DAILY: "D", WEEKLY: "W", MONTHLY: "M" };
+      const tfButtonsHtml = availTfs.map(tf => {
+        const obj = row[tf.toLowerCase()];
+        const tag = obj ? obj.tag : tf;
+        return `<button type="button" class="tf-chip-btn ${tf === selectedTf ? "active-" + tf : ""}" data-card-tf="${tf}">${tfLabels[tf]}: ${tag}</button>`;
+      }).join("");
+
+      const card = buildCardShell(row, `accent-${selectedTf}`, tfButtonsHtml, "", "", "TR");
+      const accentEl = card.querySelector(".card-accent");
+      const kpiStrip = card.querySelector(".kpi-strip");
+      const footMeta = card.querySelector(".foot-meta");
+      const chartWrap = card.querySelector(".chart-canvas-wrap");
+      const tapeEl = card.querySelector(".tape-readout");
+
+      function populateTrMetrics(tf) {
+        const obj = row[tf.toLowerCase()] || row.monthly || row.weekly || row.daily;
+        if (!obj) return;
+        accentEl.className = `card-accent accent-${tf}`;
+        const dSign = obj.dist_high_pct > 0 ? "+" : "";
+        kpiStrip.innerHTML = `
+          <div class="kpi"><div class="kpi-k">Close Spread</div><div class="kpi-v up">${obj.close_spread}%</div></div>
+          <div class="kpi"><div class="kpi-k">Box Range</div><div class="kpi-v">${obj.box_range}%</div></div>
+          <div class="kpi"><div class="kpi-k">Range Ratio</div><div class="kpi-v">${obj.atr_ratio}× avg</div></div>
+          <div class="kpi"><div class="kpi-k">Breakout High</div><div class="kpi-v">₹${fmtCompact(obj.box_high)} (${dSign}${obj.dist_high_pct}%)</div></div>
+        `;
+        footMeta.innerHTML = `
+          <span>${tf} Vol: <strong>${obj.vol_ratio}×</strong> avg</span>
+          <span>·</span><span>Box Low ₹${fmtCompact(obj.box_low)}</span>
+          <span>·</span><span>52WH <strong>${row.from_52w_high_pct}%</strong></span>
+        `;
+      }
+
+      populateTrMetrics(selectedTf);
+      attachChart(chartWrap, tapeEl, row, "TR", () => selectedTf);
+
+      card.querySelectorAll(".tf-chip-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          selectedTf = btn.dataset.cardTf;
+          card.querySelectorAll(".tf-chip-btn").forEach(b => {
+            b.className = `tf-chip-btn ${b.dataset.cardTf === selectedTf ? "active-" + selectedTf : ""}`;
+          });
+          populateTrMetrics(selectedTf);
+          if (chartWrap._drawFn) chartWrap._drawFn(-1);
+        });
       });
+
+      return card;
+    }
+
+    // --- TOP SECTORS BUILDERS ---
+    function buildSectorSummaryBar(rows) {
+      const wrap = document.createElement("div");
+      wrap.className = "sec-summary";
+      const totalSetups = rows.reduce((acc, r) => acc + (r.setup_count || 0), 0);
+      const scopeTitle = secScope === "TOP7"
+        ? "Top 7 Strongest Industries"
+        : (secScope === "TOP15" ? "Top 15 Industries" : `${rows.length} Ranked NSE Industries`);
+
+      wrap.innerHTML = `
+        <div class="sec-sum-left">
+          <div class="sec-sum-title">${scopeTitle}</div>
+          <div class="sec-sum-sub">Composite score of RS≥80 leaders, 52W high proximity, 50-SMA breadth & 1M return · ${totalSetups} stocks in active setups · Click any row to drill down</div>
+        </div>
+        <div class="sec-sum-actions">
+          <button type="button" class="action-btn" id="copyTopSecNamesBtn">Copy Sector Names</button>
+          <button type="button" class="action-btn" id="copyTopSecLeadersBtn">Copy Leaders (TV)</button>
+        </div>
+      `;
+
+      wrap.querySelector("#copyTopSecNamesBtn").addEventListener("click", () => {
+        const txt = rows.map(r => `${r.rank}. ${r.sector} (Score ${r.score})`).join("\n");
+        if (copyTextSafe(txt)) showToast(`Copied ${rows.length} sector names`);
+      });
+
+      wrap.querySelector("#copyTopSecLeadersBtn").addEventListener("click", () => {
+        copyWholeList("tv");
+      });
+
+      return wrap;
+    }
+
+    function buildSectorCard(sec) {
+      const card = document.createElement("article");
+      const isExpanded = expandedSectors.has(sec.sector);
+      card.className = `sec-card ${sec.rank <= 3 ? "top3" : ""} ${isExpanded ? "expanded" : ""}`;
+
+      const rankCls = sec.rank === 1 ? "r-1" : (sec.rank === 2 ? "r-2" : (sec.rank === 3 ? "r-3" : ""));
+      let deltaHtml = "";
+      if (sec.prev_rank != null && sec.rank_delta !== 0) {
+        const up = sec.rank_delta > 0;
+        deltaHtml = `<span class="sec-delta ${up ? "d-up" : "d-down"}">${up ? "▲" : "▼"}${Math.abs(sec.rank_delta)} (was #${sec.prev_rank})</span>`;
+      }
+
+      const setupText = sec.setup_count > 0
+        ? `<strong class="up">${sec.setup_count}</strong> in active setup`
+        : `No leader in setup yet`;
+
+      const setupPillsHtml = (sec.setup_stocks || []).length
+        ? sec.setup_stocks.map(st => {
+            const tv = `https://www.tradingview.com/chart/?symbol=NSE%3A${encodeURIComponent(st.symbol)}`;
+            const tags = (st.setups || []).map(t => `<span class="sec-setup-tag">${t}</span>`).join("");
+            return `<a class="sec-setup-pill" href="${tv}" target="_blank" rel="noopener"><span>${st.symbol}</span><span style="color:var(--muted);font-weight:600">RS ${st.rs}</span>${tags}</a>`;
+          }).join("")
+        : `<span style="font-size:0.71rem;color:var(--muted)">No member currently flagged by VCP, HTF, EP, HR, or Tight Range.</span>`;
+
+      const leaderRowsHtml = (sec.leaders || []).map(st => {
+        const tv = `https://www.tradingview.com/chart/?symbol=NSE%3A${encodeURIComponent(st.symbol)}`;
+        const scr = `https://www.screener.in/company/${encodeURIComponent(st.symbol)}/consolidated/`;
+        const tags = (st.setups || []).map(t => `<span class="sec-setup-tag" style="margin-left:4px">${t}</span>`).join("");
+        return `
+          <tr>
+            <td><strong>${st.symbol}</strong>${tags} <span style="color:var(--muted);font-size:0.65rem;margin-left:4px">${st.name || ""}</span></td>
+            <td><span class="rs-box ${rsClass(st.rs)}" style="padding:2px 6px;display:inline-block;min-width:30px;font-size:0.69rem;font-weight:800">${st.rs}</span></td>
+            <td>₹${fmtCompact(st.ltp)}</td>
+            <td class="${st.ret_1d >= 0 ? "up" : "down"}">${fmtRetSigned(st.ret_1d)}</td>
+            <td class="${st.ret_1m >= 0 ? "up" : "down"}">${fmtRetSigned(st.ret_1m)}</td>
+            <td>${st.from_52wh}%</td>
+            <td>
+              <a class="action-btn" href="${tv}" target="_blank" rel="noopener" style="padding:2px 6px">TV ↗</a>
+              <a class="action-btn" href="${scr}" target="_blank" rel="noopener" style="padding:2px 6px;margin-left:3px">SCR ↗</a>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      card.innerHTML = `
+        <div class="sec-main">
+          <div class="sec-rank ${rankCls}">${sec.rank}</div>
+          <div class="sec-body">
+            <div class="sec-title-row">
+              <span class="sec-name">${sec.sector}</span>
+              ${deltaHtml}
+              <span class="sec-tenure">${sec.tenure || ""}</span>
+            </div>
+            <div class="sec-metrics-row">
+              <span><strong>${sec.leaders_count}/${sec.count}</strong> momentum leaders (RS≥80)</span>
+              <span class="sec-sep">·</span>
+              <span><strong>${sec.near_52wh_count}/${sec.count}</strong> near 52W high</span>
+              <span class="sec-sep">·</span>
+              <span>${setupText}</span>
+            </div>
+            <div class="sec-ret-row">
+              <span class="sec-ret-chip">1D <span class="${sec.ret_1d >= 0 ? "up" : "down"}">${fmtRetSigned(sec.ret_1d)}</span></span>
+              <span class="sec-ret-chip">1W <span class="${sec.ret_1w >= 0 ? "up" : "down"}">${fmtRetSigned(sec.ret_1w)}</span></span>
+              <span class="sec-ret-chip">1M <span class="${sec.ret_1m >= 0 ? "up" : "down"}">${fmtRetSigned(sec.ret_1m)}</span></span>
+              <span>Support: <span class="sup-${sec.support_level}">${sec.support_text}</span> (${sec.uptrend_pct}% &gt; 50SMA)</span>
+            </div>
+          </div>
+          <div class="sec-score-col">
+            <div class="sec-meter" title="Composite Strength Score: ${sec.score}/99">
+              <div class="sec-meter-fill" style="width:${Math.max(4, Math.min(100, sec.score))}%"></div>
+            </div>
+            <div class="sec-score-num">${sec.score}</div>
+            <span class="sec-chev">▼</span>
+          </div>
+        </div>
+
+        <div class="sec-drawer ${isExpanded ? "" : "hidden"}">
+          <div class="sec-drawer-bar">
+            <span class="sec-drawer-lbl">Active Technical Setups (${sec.setup_count})</span>
+            <div class="foot-actions">
+              <button type="button" class="action-btn copy-sec-leaders">Copy Leaders (TV)</button>
+              <button type="button" class="action-btn copy-sec-all">Copy All ${sec.count} Stocks (TV)</button>
+              ${sec.screener_url ? `<a class="action-btn" href="${sec.screener_url}" target="_blank" rel="noopener">Screener Industry ↗</a>` : ""}
+            </div>
+          </div>
+          <div class="sec-setup-chips">${setupPillsHtml}</div>
+
+          <div class="sec-drawer-lbl" style="margin-top:2px">Top Momentum Leaders in ${sec.sector}</div>
+          <div class="sec-table-wrap">
+            <table class="sec-table">
+              <thead>
+                <tr>
+                  <th>Stock</th>
+                  <th>RS</th>
+                  <th>LTP</th>
+                  <th>1D %</th>
+                  <th>1M %</th>
+                  <th>52WH</th>
+                  <th>Charts</th>
+                </tr>
+              </thead>
+              <tbody>${leaderRowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      const mainRow = card.querySelector(".sec-main");
+      const drawer = card.querySelector(".sec-drawer");
+      mainRow.addEventListener("click", () => {
+        const open = drawer.classList.contains("hidden");
+        drawer.classList.toggle("hidden", !open);
+        card.classList.toggle("expanded", open);
+        if (open) expandedSectors.add(sec.sector);
+        else expandedSectors.delete(sec.sector);
+      });
+
+      card.querySelector(".copy-sec-leaders").addEventListener("click", (e) => {
+        e.stopPropagation();
+        const syms = (sec.leaders || []).filter(s => s.rs >= 75 || (s.setups && s.setups.length)).map(s => `NSE:${s.symbol}`);
+        const fallback = (sec.leaders || []).map(s => `NSE:${s.symbol}`);
+        const out = syms.length ? syms : fallback;
+        if (copyTextSafe(out.join(","))) showToast(`Copied ${out.length} ${sec.sector} leaders for TradingView`);
+      });
+
+      card.querySelector(".copy-sec-all").addEventListener("click", (e) => {
+        e.stopPropagation();
+        const out = (sec.all_symbols || []).map(s => `NSE:${s}`);
+        if (copyTextSafe(out.join(","))) showToast(`Copied all ${out.length} ${sec.sector} stocks for TradingView`);
+      });
+
+      return card;
     }
 
     // --- FILTERING & COUNTS ---
@@ -1566,13 +2147,14 @@
       const candle = document.getElementById("vfCandleFilter").value;
       const maxDays = Number(document.getElementById("vfDaysFilter").value);
       const minTurn = Number(document.getElementById("vfTurnoverFilter").value);
-      return vfRows.filter(r =>
-        (!q || `${r.symbol} ${r.name || ""}`.toUpperCase().includes(q)) &&
-        (minRS === 0 || (r.rs_rating ?? 0) >= minRS) &&
-        (candle === "ALL" || r.candle === candle) &&
-        r.days_ago <= maxDays &&
-        r.turnover_cr >= minTurn
-      );
+      return vfRows.filter(r => {
+        if (q && !`${r.symbol} ${r.name || ""} ${r.sector || ""}`.toUpperCase().includes(q)) return false;
+        if (minRS > 0 && (r.rs_rating ?? 0) < minRS) return false;
+        if (candle !== "ALL" && r.candle !== candle) return false;
+        if (r.days_ago > maxDays) return false;
+        if (r.turnover_cr < minTurn) return false;
+        return true;
+      });
     }
 
     function getVcpBase() {
@@ -1581,24 +2163,26 @@
       const minT = Number(document.getElementById("vcpTFilter").value);
       const maxTight = Number(document.getElementById("vcpTightFilter").value);
       const maxDry = Number(document.getElementById("vcpDryFilter").value);
-      return vcpRows.filter(r =>
-        (!q || `${r.symbol} ${r.name || ""}`.toUpperCase().includes(q)) &&
-        (r.rs_rating ?? 0) >= minRS &&
-        r.t_count >= minT &&
-        r.final_depth <= maxTight &&
-        r.vol_dry_ratio <= maxDry
-      );
+      return vcpRows.filter(r => {
+        if (q && !`${r.symbol} ${r.name || ""} ${r.sector || ""}`.toUpperCase().includes(q)) return false;
+        if ((r.rs_rating ?? 0) < minRS) return false;
+        if (r.t_count < minT) return false;
+        if (r.final_depth > maxTight) return false;
+        if (r.vol_dry_ratio > maxDry) return false;
+        return true;
+      });
     }
 
     function getHtfBase() {
       const q = document.getElementById("htfSearch").value.trim().toUpperCase();
       const minPole = Number(document.getElementById("htfPoleFilter").value);
       const maxDepth = Number(document.getElementById("htfDepthFilter").value);
-      return htfRows.filter(r =>
-        (!q || `${r.symbol} ${r.name || ""}`.toUpperCase().includes(q)) &&
-        r.pole_gain_pct >= minPole &&
-        r.flag_depth_pct <= maxDepth
-      );
+      return htfRows.filter(r => {
+        if (q && !`${r.symbol} ${r.name || ""} ${r.sector || ""}`.toUpperCase().includes(q)) return false;
+        if (r.pole_gain_pct < minPole) return false;
+        if (r.flag_depth_pct > maxDepth) return false;
+        return true;
+      });
     }
 
     function getEpBase() {
@@ -1606,23 +2190,55 @@
       const minGain = Number(document.getElementById("epGainFilter").value);
       const minVol = Number(document.getElementById("epVolFilter").value);
       const maxDays = Number(document.getElementById("epDaysFilter").value);
-      return epRows.filter(r =>
-        (!q || `${r.symbol} ${r.name || ""}`.toUpperCase().includes(q)) &&
-        r.ep_gain_pct >= minGain &&
-        r.ep_vol_mult >= minVol &&
-        r.days_ago <= maxDays
-      );
+      return epRows.filter(r => {
+        if (q && !`${r.symbol} ${r.name || ""} ${r.sector || ""}`.toUpperCase().includes(q)) return false;
+        if (r.ep_gain_pct < minGain) return false;
+        if (r.ep_vol_mult < minVol) return false;
+        if (r.days_ago > maxDays) return false;
+        return true;
+      });
     }
 
     function getHrBase() {
       const q = document.getElementById("hrSearch").value.trim().toUpperCase();
-      const minTouch = Number(document.getElementById("hrTouchFilter").value);
+      const minT = Number(document.getElementById("hrTouchFilter").value);
       const minRS = Number(document.getElementById("hrRsFilter").value);
-      return hrRows.filter(r =>
-        (!q || `${r.symbol} ${r.name || ""}`.toUpperCase().includes(q)) &&
-        r.touches >= minTouch &&
-        (r.rs_rating ?? 0) >= minRS
-      );
+      return hrRows.filter(r => {
+        if (q && !`${r.symbol} ${r.name || ""} ${r.sector || ""}`.toUpperCase().includes(q)) return false;
+        if (r.touches < minT) return false;
+        if ((r.rs_rating ?? 0) < minRS) return false;
+        return true;
+      });
+    }
+
+    function getTrBase() {
+      const q = document.getElementById("trSearch").value.trim().toUpperCase();
+      const minRS = Number(document.getElementById("trRsFilter").value);
+      const pat = document.getElementById("trPatternFilter").value;
+      const maxSpread = Number(document.getElementById("trSpreadFilter").value);
+      return trRows.filter(r => {
+        if (q && !`${r.symbol} ${r.name || ""} ${r.sector || ""}`.toUpperCase().includes(q)) return false;
+        if ((r.rs_rating ?? 0) < minRS) return false;
+        if (pat === "INSIDE" && !((r.daily && r.daily.inside) || (r.weekly && r.weekly.inside) || (r.monthly && r.monthly.inside))) return false;
+        if (pat === "NR7" && !(r.daily && r.daily.nr7)) return false;
+        if (pat === "3WT" && !(r.weekly && String(r.weekly.tag || "").includes("3WT"))) return false;
+        if (maxSpread < 100 && (r.min_close_spread ?? 99) > maxSpread) return false;
+        return true;
+      });
+    }
+
+    function getSecBase() {
+      const q = document.getElementById("secSearch").value.trim().toUpperCase();
+      const sup = document.getElementById("secSupportFilter").value;
+      return secRows.filter(r => {
+        if (q) {
+          const hay = `${r.sector} ${(r.all_symbols || []).join(" ")}`.toUpperCase();
+          if (!hay.includes(q)) return false;
+        }
+        if (sup === "STRONG" && r.support_level !== "STRONG") return false;
+        if (sup === "MOD_PLUS" && r.support_level === "WEAK") return false;
+        return true;
+      });
     }
 
     function updateCounts() {
@@ -1653,7 +2269,6 @@
       document.getElementById("ep-all").textContent = epB.length;
       document.getElementById("ep-fresh").textContent = epB.filter(r => r.status === "FRESH_EP").length;
       document.getElementById("ep-hold").textContent = epB.filter(r => r.status === "HOLDING_EP").length;
-      document.getElementById("ep-ext").textContent = epB.filter(r => r.status === "EXTENDED_EP").length;
       document.getElementById("ep-neg").textContent = epB.filter(r => r.ep_type === "NEGLECTED").length;
       document.getElementById("ep-saved").textContent = epB.filter(r => savedSet.has(r.symbol)).length;
 
@@ -1661,9 +2276,24 @@
       document.getElementById("hr-all").textContent = hrB.length;
       document.getElementById("hr-bo").textContent = hrB.filter(r => r.status === "BREAKOUT").length;
       document.getElementById("hr-at").textContent = hrB.filter(r => r.status === "AT_RESISTANCE").length;
-      document.getElementById("hr-ap").textContent = hrB.filter(r => r.status === "APPROACHING").length;
-      document.getElementById("hr-asc").textContent = hrB.filter(r => r.higher_lows).length;
+      document.getElementById("hr-app").textContent = hrB.filter(r => r.status === "APPROACHING").length;
+      document.getElementById("hr-hl").textContent = hrB.filter(r => r.higher_lows).length;
       document.getElementById("hr-saved").textContent = hrB.filter(r => savedSet.has(r.symbol)).length;
+
+      const trB = getTrBase();
+      document.getElementById("tr-all").textContent = trB.length;
+      document.getElementById("tr-d").textContent = trB.filter(r => (r.tfs || []).includes("DAILY")).length;
+      document.getElementById("tr-w").textContent = trB.filter(r => (r.tfs || []).includes("WEEKLY")).length;
+      document.getElementById("tr-m").textContent = trB.filter(r => (r.tfs || []).includes("MONTHLY")).length;
+      document.getElementById("tr-multi").textContent = trB.filter(r => (r.tf_count || (r.tfs || []).length) >= 2).length;
+      document.getElementById("tr-saved").textContent = trB.filter(r => savedSet.has(r.symbol)).length;
+
+      const secB = getSecBase();
+      document.getElementById("sec-top7").textContent = Math.min(7, secB.length);
+      document.getElementById("sec-top15").textContent = Math.min(15, secB.length);
+      document.getElementById("sec-all").textContent = secB.length;
+      document.getElementById("sec-setups").textContent = secB.filter(r => (r.setup_count || 0) > 0).length;
+      document.getElementById("sec-up").textContent = secB.filter(r => (r.rank_delta || 0) >= 3).length;
     }
 
     function buildCardForMode(row, mode) {
@@ -1671,108 +2301,136 @@
       if (mode === "VCP") return buildVcpCard(row);
       if (mode === "HTF") return buildHtfCard(row);
       if (mode === "EP") return buildEpCard(row);
-      return buildHrCard(row);
+      if (mode === "HR") return buildHrCard(row);
+      if (mode === "TR") return buildTrCard(row);
+      return buildSectorCard(row);
     }
 
     function render(resetPage = true) {
       if (resetPage) visibleCount = PAGE_SIZE;
       updateCounts();
 
+      const grid = document.getElementById("grid");
+      grid.classList.toggle("sector-view", activeMode === "SEC");
+      if (activeMode === "SEC") grid.classList.remove("one-col");
+      else grid.classList.toggle("one-col", oneCol);
+
       if (activeMode === "VF") {
         const base = getVfBase();
         filteredRows = base.filter(r => vfTier === "SAVED" ? savedSet.has(r.symbol) : (vfTier === "ALL" || r.tier === vfTier));
         const s = document.getElementById("vfSortFilter").value;
         filteredRows.sort((a, b) => {
-          const rA = a.rs_rating ?? -1, rB = b.rs_rating ?? -1;
-          if (s === "rs") return rB - rA || a.days_ago - b.days_ago || b.turnover_cr - a.turnover_cr;
-          if (s === "recent") return a.days_ago - b.days_ago || rB - rA;
-          if (s === "tier") return TIER_RANK[a.tier] - TIER_RANK[b.tier] || rB - rA;
+          const rsA = a.rs_rating ?? -1, rsB = b.rs_rating ?? -1;
+          if (s === "rs") return rsB - rsA || a.days_ago - b.days_ago || b.turnover_cr - a.turnover_cr;
+          if (s === "recent") return a.days_ago - b.days_ago || rsB - rsA;
+          if (s === "tier") return TIER_RANK[a.tier] - TIER_RANK[b.tier] || rsB - rsA;
           if (s === "vol_mult") return b.vol_mult - a.vol_mult;
           if (s === "turnover") return b.turnover_cr - a.turnover_cr;
           return b.dist_pct - a.dist_pct;
         });
       } else if (activeMode === "VCP") {
         const base = getVcpBase();
-        filteredRows = base.filter(r => {
-          if (vcpStatus === "SAVED") return savedSet.has(r.symbol);
-          if (vcpStatus === "TEXTBOOK") return Boolean(r.textbook);
-          return vcpStatus === "ALL" || r.status === vcpStatus;
-        });
+        filteredRows = base.filter(r => vcpStatus === "SAVED" ? savedSet.has(r.symbol) : (vcpStatus === "TEXTBOOK" ? !!r.textbook : (vcpStatus === "ALL" || r.status === vcpStatus)));
         const s = document.getElementById("vcpSortFilter").value;
         filteredRows.sort((a, b) => {
-          if (s === "status") return VCP_STATUS_RANK[a.status] - VCP_STATUS_RANK[b.status] || (b.textbook ? 1 : 0) - (a.textbook ? 1 : 0) || b.rs_rating - a.rs_rating;
+          if (s === "status") return STATUS_RANK[a.status] - STATUS_RANK[b.status] || (b.textbook ? 1 : 0) - (a.textbook ? 1 : 0) || b.rs_rating - a.rs_rating;
           if (s === "rs") return b.rs_rating - a.rs_rating || a.final_depth - b.final_depth;
           if (s === "pivot") return Math.abs(a.dist_pivot_pct) - Math.abs(b.dist_pivot_pct);
-          if (s === "tight") return a.final_depth - b.final_depth || b.rs_rating - a.rs_rating;
-          return a.vol_dry_ratio - b.vol_dry_ratio || b.rs_rating - a.rs_rating;
+          if (s === "tight") return a.final_depth - b.final_depth;
+          return a.vol_dry_ratio - b.vol_dry_ratio;
         });
       } else if (activeMode === "HTF") {
         const base = getHtfBase();
-        filteredRows = base.filter(r => {
-          if (htfStatus === "SAVED") return savedSet.has(r.symbol);
-          if (htfStatus === "TEXTBOOK") return Boolean(r.textbook);
-          return htfStatus === "ALL" || r.status === htfStatus;
-        });
+        filteredRows = base.filter(r => htfStatus === "SAVED" ? savedSet.has(r.symbol) : (htfStatus === "TEXTBOOK" ? !!r.textbook : (htfStatus === "ALL" || r.status === htfStatus)));
         const s = document.getElementById("htfSortFilter").value;
         filteredRows.sort((a, b) => {
-          if (s === "status") return VCP_STATUS_RANK[a.status] - VCP_STATUS_RANK[b.status] || b.pole_gain_pct - a.pole_gain_pct;
           if (s === "pole") return b.pole_gain_pct - a.pole_gain_pct;
-          if (s === "depth") return a.flag_depth_pct - b.flag_depth_pct;
+          if (s === "status") return STATUS_RANK[a.status] - STATUS_RANK[b.status] || b.pole_gain_pct - a.pole_gain_pct;
           if (s === "rs") return (b.rs_rating ?? 0) - (a.rs_rating ?? 0);
-          return Math.abs(a.dist_pivot_pct) - Math.abs(b.dist_pivot_pct);
+          return a.flag_depth_pct - b.flag_depth_pct;
         });
       } else if (activeMode === "EP") {
         const base = getEpBase();
-        filteredRows = base.filter(r => {
-          if (epStatus === "SAVED") return savedSet.has(r.symbol);
-          if (epStatus === "NEGLECTED") return r.ep_type === "NEGLECTED";
-          return epStatus === "ALL" || r.status === epStatus;
-        });
+        filteredRows = base.filter(r => epStatus === "SAVED" ? savedSet.has(r.symbol) : (epStatus === "NEGLECTED" ? r.ep_type === "NEGLECTED" : (epStatus === "ALL" || r.status === epStatus)));
         const s = document.getElementById("epSortFilter").value;
         filteredRows.sort((a, b) => {
-          if (s === "fresh") return EP_STATUS_RANK[a.status] - EP_STATUS_RANK[b.status] || b.ep_vol_mult - a.ep_vol_mult;
+          if (s === "recent") return a.days_ago - b.days_ago || b.ep_vol_mult - a.ep_vol_mult;
           if (s === "vol") return b.ep_vol_mult - a.ep_vol_mult;
           if (s === "gain") return b.ep_gain_pct - a.ep_gain_pct;
-          if (s === "rs") return (b.rs_rating ?? 0) - (a.rs_rating ?? 0);
-          return b.ep_turnover_cr - a.ep_turnover_cr;
+          return (b.rs_rating ?? 0) - (a.rs_rating ?? 0);
         });
-      } else {
+      } else if (activeMode === "HR") {
         const base = getHrBase();
-        filteredRows = base.filter(r => {
-          if (hrStatus === "SAVED") return savedSet.has(r.symbol);
-          if (hrStatus === "ASCENDING") return Boolean(r.higher_lows);
-          return hrStatus === "ALL" || r.status === hrStatus;
-        });
+        filteredRows = base.filter(r => hrStatus === "SAVED" ? savedSet.has(r.symbol) : (hrStatus === "HL" ? !!r.higher_lows : (hrStatus === "ALL" || r.status === hrStatus)));
         const s = document.getElementById("hrSortFilter").value;
         filteredRows.sort((a, b) => {
-          if (s === "status") return HR_STATUS_RANK[a.status] - HR_STATUS_RANK[b.status] || b.touches - a.touches || (b.rs_rating ?? 0) - (a.rs_rating ?? 0);
-          if (s === "touches") return b.touches - a.touches || b.span_days - a.span_days;
-          if (s === "closest") return Math.abs(a.dist_res_pct) - Math.abs(b.dist_res_pct);
+          if (s === "touches") return b.touches - a.touches || (b.rs_rating ?? 0) - (a.rs_rating ?? 0);
+          if (s === "prox") return Math.abs(a.dist_res_pct) - Math.abs(b.dist_res_pct);
           if (s === "rs") return (b.rs_rating ?? 0) - (a.rs_rating ?? 0);
           return b.span_days - a.span_days;
         });
+      } else if (activeMode === "TR") {
+        const base = getTrBase();
+        filteredRows = base.filter(r => {
+          if (trTfFilter === "SAVED") return savedSet.has(r.symbol);
+          if (trTfFilter === "MULTI") return (r.tf_count || (r.tfs || []).length) >= 2;
+          if (trTfFilter !== "ALL") return (r.tfs || []).includes(trTfFilter);
+          return true;
+        });
+        const s = document.getElementById("trSortFilter").value;
+        filteredRows.sort((a, b) => {
+          if (s === "multi") return (b.tf_count || 1) - (a.tf_count || 1) || (b.rs_rating ?? 0) - (a.rs_rating ?? 0) || (a.min_close_spread ?? 99) - (b.min_close_spread ?? 99);
+          if (s === "rs") return (b.rs_rating ?? 0) - (a.rs_rating ?? 0) || (a.min_close_spread ?? 99) - (b.min_close_spread ?? 99);
+          if (s === "spread") return (a.min_close_spread ?? 99) - (b.min_close_spread ?? 99);
+          if (s === "box") return (a.min_box_range ?? 99) - (b.min_box_range ?? 99);
+          return (b.from_52w_high_pct ?? -99) - (a.from_52w_high_pct ?? -99);
+        });
+      } else {
+        const base = getSecBase();
+        let list = base.slice();
+        const s = document.getElementById("secSortFilter").value;
+        list.sort((a, b) => {
+          if (s === "score") return a.rank - b.rank;
+          if (s === "delta") return (b.rank_delta || 0) - (a.rank_delta || 0) || a.rank - b.rank;
+          if (s === "ret_1m") return b.ret_1m - a.ret_1m;
+          if (s === "ret_1w") return b.ret_1w - a.ret_1w;
+          if (s === "ret_1d") return b.ret_1d - a.ret_1d;
+          return (b.setup_count || 0) - (a.setup_count || 0) || a.rank - b.rank;
+        });
+        if (secScope === "TOP7") filteredRows = list.slice(0, 7);
+        else if (secScope === "TOP15") filteredRows = list.slice(0, 15);
+        else if (secScope === "SETUPS") filteredRows = list.filter(r => (r.setup_count || 0) > 0);
+        else if (secScope === "CLIMBERS") filteredRows = list.filter(r => (r.rank_delta || 0) >= 3);
+        else filteredRows = list;
       }
 
-      const grid = document.getElementById("grid");
+      updateCopyBtnLabel();
+
       grid.innerHTML = "";
       if (!filteredRows.length) {
         if (!dataLoaded) {
           grid.innerHTML = `
             <div class="empty">
               <div><strong>No live data.json found</strong> (expected when previewing outside GitHub Pages).</div>
-              <div>Click below to load realistic sample NSE setups across all 5 tabs.</div>
-              <button class="demo-btn" id="loadDemoBtn">Load Interactive Demo Data</button>
+              <div>Click below to load realistic sample NSE setups across all 7 tabs (including Top Sectors).</div>
+              <button type="button" class="demo-btn" id="loadDemoBtn">Load Interactive Demo Data</button>
             </div>
           `;
           document.getElementById("loadDemoBtn").addEventListener("click", loadDemoData);
         } else {
-          grid.innerHTML = `<div class="empty">No stocks match your current filters.</div>`;
+          const msg = activeMode === "SEC" && !secRows.length
+            ? "No sector scan data yet. Run the GitHub Action workflow once after updating scan.py."
+            : "No stocks or sectors match your current filters.";
+          grid.innerHTML = `<div class="empty">${msg}</div>`;
         }
         document.getElementById("moreWrap").style.display = "none";
         return;
       }
 
       const frag = document.createDocumentFragment();
+      if (activeMode === "SEC") {
+        frag.appendChild(buildSectorSummaryBar(filteredRows));
+      }
       for (const row of filteredRows.slice(0, visibleCount)) {
         frag.appendChild(buildCardForMode(row, activeMode));
       }
@@ -1808,7 +2466,7 @@
       });
     }
 
-    function hydratePayload(data) {
+    function applyPayload(data) {
       dataLoaded = true;
       barsMap = data.bars_map || {};
       vfRows = data.results || [];
@@ -1816,156 +2474,331 @@
       htfRows = data.htf_results || [];
       epRows = data.ep_results || [];
       hrRows = data.hr_results || [];
+      trRows = data.tr_results || [];
+      secRows = data.sector_results || [];
 
       document.getElementById("m-vf").textContent = vfRows.length;
       document.getElementById("m-vcp").textContent = vcpRows.length;
       document.getElementById("m-htf").textContent = htfRows.length;
       document.getElementById("m-ep").textContent = epRows.length;
       document.getElementById("m-hr").textContent = hrRows.length;
+      document.getElementById("m-tr").textContent = trRows.length;
+      document.getElementById("m-sec").textContent = secRows.length;
       document.getElementById("meta").textContent = `${data.updated_at} · ${data.scanned_count} NSE`;
       render(true);
     }
 
-    // --- INTERACTIVE DEMO DATA GENERATOR (For Canvas Preview) ---
-    function genDates(n = 140) {
+    // --- SYNTHETIC INTERACTIVE DEMO DATA (FOR PREVIEW PANE) ---
+    function genDemoSeries(basePrice, pattern, n = 150) {
+      const bars = [];
       const dates = [];
-      let d = new Date("2026-12-08T00:00:00");
+      const dt = new Date(2026, 4, 1);
       while (dates.length < n) {
-        const day = d.getDay();
-        if (day !== 0 && day !== 6) {
-          dates.unshift(d.toISOString().slice(0, 10));
+        if (dt.getDay() !== 0 && dt.getDay() !== 6) {
+          const y = dt.getFullYear();
+          const m = String(dt.getMonth() + 1).padStart(2, "0");
+          const d = String(dt.getDate()).padStart(2, "0");
+          dates.push(`${y}-${m}-${d}`);
         }
-        d.setDate(d.getDate() - 1);
+        dt.setDate(dt.getDate() + 1);
       }
-      return dates;
+
+      let p = basePrice;
+      let seed = Math.round(basePrice * 13);
+      const rand = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+
+      for (let i = 0; i < n; i++) {
+        let drift = 0.0025;
+        let vol = 320000 + Math.round(rand() * 240000);
+        let spread = 0.022;
+
+        if (pattern === "VCP") {
+          if (i < 95) drift = 0.0055;
+          else if (i < 112) drift = -0.009;
+          else if (i < 124) drift = 0.007;
+          else if (i < 133) { drift = -0.0045; vol *= 0.65; }
+          else if (i < 141) { drift = 0.0045; vol *= 0.6; }
+          else if (i < 148) { drift = -0.001; spread = 0.011; vol *= 0.45; }
+          else { drift = 0.018; vol *= 1.8; }
+        } else if (pattern === "HTF") {
+          if (i < 95) drift = 0.002;
+          else if (i < 126) { drift = 0.026; vol *= 2.4; spread = 0.035; }
+          else { drift = -0.0015 + Math.sin(i * 0.7) * 0.006; vol *= 0.55; spread = 0.018; }
+        } else if (pattern === "EP") {
+          if (i < 143) { drift = 0.0004; spread = 0.015; }
+          else if (i === 143) { drift = 0.145; vol *= 7.2; spread = 0.04; }
+          else { drift = 0.003; vol *= 0.9; spread = 0.018; }
+        } else if (pattern === "HR") {
+          const wall = basePrice * 1.48;
+          if (i < 75) drift = 0.0055;
+          else {
+            if (p > wall * 0.995) drift = -0.015;
+            else drift = 0.004;
+          }
+          if (i === n - 1) { drift = 0.025; vol *= 1.9; }
+        } else if (pattern === "TR") {
+          if (i < 85) drift = 0.005;
+          else if (i < 145) { drift = Math.sin(i * 0.25) * 0.004; spread = 0.013; vol *= 0.68; }
+          else { drift = 0.0004; spread = 0.007; vol *= 0.5; }
+        } else if (pattern === "VF") {
+          drift = 0.0035;
+          if (i === 145) { drift = 0.075; vol *= 6.8; }
+        }
+
+        const o = p * (1 + (rand() - 0.5) * 0.01);
+        const c = Math.max(10, p * (1 + drift + (rand() - 0.5) * spread));
+        const h = Math.max(o, c) * (1 + rand() * spread * 0.65);
+        const l = Math.min(o, c) * (1 - rand() * spread * 0.65);
+        p = c;
+        bars.push([dates[i], Number(o.toFixed(2)), Number(h.toFixed(2)), Number(l.toFixed(2)), Number(c.toFixed(2)), Math.round(vol)]);
+      }
+      return { bars, dates };
     }
 
-    function makeBars(dates, priceCurve, volBase, spikeIdx = -1, spikeMult = 5) {
-      return dates.map((dt, i) => {
-        const c = Number(priceCurve[i].toFixed(2));
-        const prev = i > 0 ? priceCurve[i - 1] : c * 0.99;
-        const o = Number((prev + (c - prev) * 0.25).toFixed(2));
-        const spread = Math.max(c * 0.012, Math.abs(c - o) * 0.45);
-        const h = Number((Math.max(o, c) + spread * 0.65).toFixed(2));
-        const l = Number((Math.min(o, c) - spread * 0.55).toFixed(2));
-        const v = Math.round(volBase * (0.65 + (i % 7) * 0.1) * (i === spikeIdx ? spikeMult : 1));
-        return [dt, o, h, l, c, v];
+    function calcSmaArr(bars, win) {
+      return bars.map((_, i) => {
+        if (i < win - 1) return null;
+        let s = 0;
+        for (let k = i - win + 1; k <= i; k++) s += bars[k][4];
+        return Number((s / win).toFixed(2));
       });
     }
 
     function loadDemoData() {
-      const dates = genDates(140);
+      const bel = genDemoSeries(260, "VF");
+      const trent = genDemoSeries(4100, "VCP");
+      const zen = genDemoSeries(920, "HTF");
+      const kaynes = genDemoSeries(840, "EP");
+      const solar = genDemoSeries(980, "HR");
+      const cgpower = genDemoSeries(590, "TR");
+      const dixon = genDemoSeries(11200, "TR");
+      const dates = bel.dates;
       const n = dates.length;
 
-      // 1. VF Demo Bars (volume spike 4 days ago)
-      const vfCurve = Array.from({ length: n }, (_, i) => 420 + i * 1.4 + Math.sin(i / 6) * 14 + (i >= n - 5 ? 32 : 0));
-      const vfBars = makeBars(dates, vfCurve, 320000, n - 5, 6.2);
-
-      // 2. VCP Demo Bars (uptrend then 3 tightening contractions)
-      const vcpCurve = Array.from({ length: n }, (_, i) => {
-        if (i < 85) return 700 + i * 5.2 + Math.sin(i / 5) * 15;
-        if (i < 105) return 1140 - Math.sin(((i - 85) / 20) * Math.PI) * 185;
-        if (i < 124) return 1145 - Math.sin(((i - 105) / 19) * Math.PI) * 95;
-        return 1152 - Math.sin(((i - 124) / 15) * Math.PI) * 42;
-      });
-      const vcpBars = makeBars(dates, vcpCurve, 180000);
-      for (let i = 122; i < n; i++) vcpBars[i][5] = Math.round(vcpBars[i][5] * 0.48);
-
-      // 3. HTF Demo Bars (115% flagpole then tight 14% flag)
-      const htfCurve = Array.from({ length: n }, (_, i) => {
-        if (i < 72) return 260 + Math.sin(i / 7) * 8;
-        if (i < 115) return 265 + ((i - 72) / 43) * 320;
-        return 585 - Math.sin(((i - 115) / 24) * Math.PI) * 76 + (i > 134 ? 22 : 0);
-      });
-      const htfBars = makeBars(dates, htfCurve, 410000);
-      for (let i = 116; i < n; i++) htfBars[i][5] = Math.round(htfBars[i][5] * 0.44);
-
-      // 4. EP Demo Bars (flat neglected base then explosive 15% gap/surge 2 days ago)
-      const epCurve = Array.from({ length: n }, (_, i) => {
-        if (i < n - 3) return 810 + Math.sin(i / 8) * 22;
-        return 948 + (i - (n - 3)) * 12;
-      });
-      const epBars = makeBars(dates, epCurve, 210000, n - 3, 7.4);
-
-      // 5. HR Demo Bars (3 clear touches at ₹1420 ceiling with ascending lows)
-      const hrCurve = Array.from({ length: n }, (_, i) => {
-        if (i < 55) return 1180 + i * 4.3;
-        if (i < 82) return 1420 - Math.sin(((i - 55) / 27) * Math.PI) * 145;
-        if (i < 112) return 1422 - Math.sin(((i - 82) / 30) * Math.PI) * 98;
-        if (i < 135) return 1418 - Math.sin(((i - 112) / 23) * Math.PI) * 58;
-        return 1415 + (i - 135) * 8;
-      });
-      const hrBars = makeBars(dates, hrCurve, 250000, n - 1, 2.3);
-
-      hydratePayload({
-        updated_at: "Demo Mode · Sample NSE Data",
-        scanned_count: 2048,
+      applyPayload({
+        updated_at: "Demo Preview · Live on GitHub Pages",
+        scanned_count: 2042,
         bars_map: {
-          "BEL": vfBars,
-          "TRENT": vcpBars,
-          "ZENTEC": htfBars,
-          "KAYNES": epBars,
-          "SOLARINDS": hrBars
+          BEL: bel.bars, TRENT: trent.bars, ZENTEC: zen.bars,
+          KAYNES: kaynes.bars, SOLARINDS: solar.bars, CGPOWER: cgpower.bars, DIXON: dixon.bars
         },
         results: [{
-          symbol: "BEL", name: "Bharat Electronics Limited", tier: "HVE",
-          event_date: dates[n - 5], days_ago: 4, candle: "GREEN", day_chg_pct: 6.45,
-          event_close: vfBars[n - 5][4], ltp: vfBars[n - 1][4], dist_pct: 2.15,
-          vol_mult: 6.2, turnover_cr: 148.5, history_yrs: 18.4, rs_rating: 94
+          symbol: "BEL", name: "Bharat Electronics Ltd", sector: "Aerospace & Defense",
+          tier: "HVE", event_date: dates[145], days_ago: 4, candle: "GREEN",
+          day_chg_pct: 7.42, event_close: bel.bars[145][4], ltp: bel.bars[n - 1][4],
+          dist_pct: 2.15, volume: bel.bars[145][5], vol_mult: 6.8, turnover_cr: 1420.5, history_yrs: 21.4, rs_rating: 94
         }],
         vcp_results: [{
-          symbol: "TRENT", name: "Trent Limited", status: "PIVOT_READY", textbook: true,
-          ltp: vcpBars[n - 1][4], day_chg_pct: 1.42, pivot: 1162.0, dist_pivot_pct: -1.1,
-          base_weeks: 10.8, base_start: dates[85], t_count: 3, final_depth: 3.8,
+          symbol: "TRENT", name: "Trent Ltd", sector: "Speciality Retail",
+          status: "PIVOT_READY", textbook: true, rs_rating: 96,
+          ltp: trent.bars[n - 1][4], day_chg_pct: 1.85,
+          pivot: Number((trent.bars[95][2] * 1.01).toFixed(2)), dist_pivot_pct: -1.4,
+          base_weeks: 10.6, base_days: 53, base_start: dates[95], t_count: 3, final_depth: 3.8,
           contractions: [
-            { p_date: dates[85], t_date: dates[95], p_price: 1142, t_price: 955, depth: 16.4, days: 10 },
-            { p_date: dates[105], t_date: dates[114], p_price: 1148, t_price: 1050, depth: 8.5, days: 9 },
-            { p_date: dates[124], t_date: dates[131], p_price: 1154, t_price: 1110, depth: 3.8, days: 7 }
+            { p_date: dates[95], t_date: dates[111], p_price: trent.bars[95][2], t_price: trent.bars[111][3], depth: 15.4, days: 16 },
+            { p_date: dates[123], t_date: dates[132], p_price: trent.bars[123][2], t_price: trent.bars[132][3], depth: 7.6, days: 9 },
+            { p_date: dates[140], t_date: dates[146], p_price: trent.bars[140][2], t_price: trent.bars[146][3], depth: 3.8, days: 6 }
           ],
-          vol_dry_ratio: 0.48, prior_uptrend_pct: 64.2, from_52w_high_pct: -1.4,
-          sma200_up_months: 5, rs_rating: 96,
-          sma50: calcSMA(vcpBars, 50), sma150: calcSMA(vcpBars, 110), sma200: calcSMA(vcpBars, 130)
+          vol_dry_ratio: 0.52, today_vol_ratio: 1.75, prior_uptrend_pct: 64.2,
+          from_52w_high_pct: -2.1, sma200_up_months: 5, avg_turnover_cr: 685.4,
+          sma50: calcSmaArr(trent.bars, 50), sma150: calcSmaArr(trent.bars, 100), sma200: calcSmaArr(trent.bars, 130)
         }],
         htf_results: [{
-          symbol: "ZENTEC", name: "Zen Technologies Limited", status: "PIVOT_READY", textbook: true,
-          ltp: htfBars[n - 1][4], day_chg_pct: 2.35, pivot: 592.0, dist_pivot_pct: -1.8,
-          pole_gain_pct: 121.5, pole_days: 43, pole_start: dates[72], pole_low: 262.0,
-          flag_start: dates[115], flag_days: 24, flag_weeks: 4.8, flag_depth_pct: 13.4,
-          flag_low: 508.0, vol_contraction_ratio: 0.44, today_vol_ratio: 0.72,
-          avg_turnover_cr: 68.4, rs_rating: 99
+          symbol: "ZENTEC", name: "Zen Technologies Ltd", sector: "Aerospace & Defense",
+          status: "PIVOT_READY", textbook: true, rs_rating: 98,
+          ltp: zen.bars[n - 1][4], day_chg_pct: 2.35,
+          pivot: zen.bars[125][2], dist_pivot_pct: -2.4,
+          pole_gain_pct: 112.6, pole_days: 30, pole_start: dates[95], pole_low: zen.bars[95][3],
+          flag_start: dates[125], flag_days: 24, flag_weeks: 4.8, flag_depth_pct: 14.2,
+          flag_low: Number((zen.bars[125][2] * 0.86).toFixed(2)),
+          vol_contraction_ratio: 0.48, today_vol_ratio: 0.85, avg_turnover_cr: 248.2
         }],
         ep_results: [{
-          symbol: "KAYNES", name: "Kaynes Technology India Limited", status: "FRESH_EP", ep_type: "NEGLECTED",
-          ltp: epBars[n - 1][4], day_chg_pct: 1.85, ep_date: dates[n - 3], days_ago: 2,
-          ep_gain_pct: 15.8, ep_gap_pct: 6.4, ep_vol_mult: 7.4,
-          ep_high: epBars[n - 3][2], ep_low: epBars[n - 3][3], ep_close: epBars[n - 3][4],
-          dist_ep_close_pct: 2.5, ep_turnover_cr: 182.0, prior_3m_pct: 3.4,
-          close_range_pos: 91, rs_rating: 92
+          symbol: "KAYNES", name: "Kaynes Technology India Ltd", sector: "Consumer Electronics & EMS",
+          status: "HOLDING_EP", ep_type: "NEGLECTED", rs_rating: 91,
+          ltp: kaynes.bars[n - 1][4], day_chg_pct: 1.25,
+          ep_date: dates[143], days_ago: 6, ep_gain_pct: 14.8, ep_gap_pct: 6.2,
+          ep_vol_mult: 7.2, ep_high: kaynes.bars[143][2], ep_low: kaynes.bars[143][3],
+          ep_close: kaynes.bars[143][4], dist_ep_close_pct: 2.4, ep_turnover_cr: 512.0, prior_3m_pct: 4.2
         }],
         hr_results: [{
-          symbol: "SOLARINDS", name: "Solar Industries India Limited", status: "BREAKOUT",
-          ltp: hrBars[n - 1][4], day_chg_pct: 3.12, resistance: 1422.0, dist_res_pct: 1.75,
-          touches: 3, touch_dates: [dates[55], dates[82], dates[112]], touch_prices: [1420, 1422, 1418],
-          span_days: 84, span_weeks: 16.8, higher_lows: true, today_vol_ratio: 2.3,
-          avg_turnover_cr: 94.2, rs_rating: 91
-        }]
+          symbol: "SOLARINDS", name: "Solar Industries India Ltd", sector: "Specialty Chemicals",
+          status: "BREAKOUT", rs_rating: 93, ltp: solar.bars[n - 1][4], day_chg_pct: 2.6,
+          resistance: Number((980 * 1.48).toFixed(2)), dist_res_pct: 1.4,
+          touches: 3, touch_dates: [dates[82], dates[110], dates[135]],
+          touch_prices: [Number((980 * 1.47).toFixed(2)), Number((980 * 1.48).toFixed(2)), Number((980 * 1.475).toFixed(2))],
+          span_days: 68, span_weeks: 13.6, higher_lows: true, today_vol_ratio: 1.9, avg_turnover_cr: 392.0,
+          sma50: calcSmaArr(solar.bars, 50)
+        }],
+        tr_results: [
+          {
+            symbol: "CGPOWER", name: "CG Power & Industrial Solutions", sector: "Heavy Electrical Equipment",
+            tfs: ["DAILY", "WEEKLY"], tf_count: 2, primary_tf: "WEEKLY", rs_rating: 95,
+            ltp: cgpower.bars[n - 1][4], day_chg_pct: 0.34, from_52w_high_pct: -1.8, avg_turnover_cr: 412.5,
+            min_close_spread: 0.9, min_box_range: 2.6, sma50: calcSmaArr(cgpower.bars, 50),
+            daily: {
+              bars: 4, close_spread: 0.9, box_range: 2.6, atr_ratio: 0.54, vol_ratio: 0.58,
+              inside: true, nr7: true, tag: "ID+NR7", start_date: dates[n - 4],
+              box_high: Number((cgpower.bars[n - 1][2] * 1.01).toFixed(2)), box_low: Number((cgpower.bars[n - 1][3] * 0.985).toFixed(2)), dist_high_pct: -1.1
+            },
+            weekly: {
+              bars: 3, close_spread: 1.6, box_range: 5.2, atr_ratio: 0.62, vol_ratio: 0.66,
+              inside: true, tag: "3WT+IW", start_date: dates[n - 15],
+              box_high: Number((cgpower.bars[n - 1][2] * 1.022).toFixed(2)), box_low: Number((cgpower.bars[n - 1][3] * 0.968).toFixed(2)), dist_high_pct: -2.2
+            },
+            monthly: null
+          },
+          {
+            symbol: "DIXON", name: "Dixon Technologies (India) Ltd", sector: "Consumer Electronics & EMS",
+            tfs: ["DAILY", "WEEKLY", "MONTHLY"], tf_count: 3, primary_tf: "MONTHLY", rs_rating: 92,
+            ltp: dixon.bars[n - 1][4], day_chg_pct: 0.45, from_52w_high_pct: -2.6, avg_turnover_cr: 590.0,
+            min_close_spread: 1.1, min_box_range: 3.1, sma50: calcSmaArr(dixon.bars, 50),
+            daily: {
+              bars: 3, close_spread: 1.1, box_range: 3.1, atr_ratio: 0.58, vol_ratio: 0.61,
+              inside: true, nr7: false, tag: "ID", start_date: dates[n - 3],
+              box_high: Number((dixon.bars[n - 1][2] * 1.012).toFixed(2)), box_low: Number((dixon.bars[n - 1][3] * 0.982).toFixed(2)), dist_high_pct: -1.2
+            },
+            weekly: {
+              bars: 3, close_spread: 1.8, box_range: 5.4, atr_ratio: 0.66, vol_ratio: 0.69,
+              inside: false, tag: "3WT", start_date: dates[n - 15],
+              box_high: Number((dixon.bars[n - 1][2] * 1.025).toFixed(2)), box_low: Number((dixon.bars[n - 1][3] * 0.965).toFixed(2)), dist_high_pct: -2.4
+            },
+            monthly: {
+              bars: 3, close_spread: 2.3, box_range: 7.4, atr_ratio: 0.64, vol_ratio: 0.65,
+              inside: true, tag: "3MT+IM", start_date: dates[n - 60],
+              box_high: Number((dixon.bars[n - 1][2] * 1.035).toFixed(2)), box_low: Number((dixon.bars[n - 1][3] * 0.955).toFixed(2)), dist_high_pct: -3.1
+            }
+          }
+        ],
+        sector_results: [
+          {
+            rank: 1, prev_rank: 1, rank_delta: 0, wks_top7: 4, tenure: "3+ weeks in Top 7",
+            sector: "Aerospace & Defense", screener_url: "https://www.screener.in/market/",
+            score: 89, count: 24, leaders_count: 15, near_52wh_count: 18, uptrend_count: 20, uptrend_pct: 83,
+            support_level: "STRONG", support_text: "Strong — broad group uptrend",
+            ret_1d: 1.15, ret_1w: 4.3, ret_1m: 14.8, avg_rs: 86, setup_count: 2,
+            setup_stocks: [
+              { symbol: "ZENTEC", name: "Zen Technologies Ltd", rs: 98, ltp: 1896, ret_1d: 2.35, ret_1m: 28.4, from_52wh: -1.8, above_50: true, setups: ["HTF"] },
+              { symbol: "BEL", name: "Bharat Electronics Ltd", rs: 94, ltp: 409, ret_1d: 1.8, ret_1m: 15.6, from_52wh: -1.2, above_50: true, setups: ["VF"] }
+            ],
+            leaders: [
+              { symbol: "ZENTEC", name: "Zen Technologies Ltd", rs: 98, ltp: 1896, ret_1d: 2.35, ret_1m: 28.4, from_52wh: -1.8, above_50: true, setups: ["HTF"] },
+              { symbol: "BEL", name: "Bharat Electronics Ltd", rs: 94, ltp: 409, ret_1d: 1.8, ret_1m: 15.6, from_52wh: -1.2, above_50: true, setups: ["VF"] },
+              { symbol: "DATAPATTNS", name: "Data Patterns (India) Ltd", rs: 91, ltp: 4812, ret_1d: 0.9, ret_1m: 14.1, from_52wh: -4.5, above_50: true, setups: [] },
+              { symbol: "HAL", name: "Hindustan Aeronautics Ltd", rs: 86, ltp: 4540, ret_1d: 0.55, ret_1m: 11.2, from_52wh: -3.4, above_50: true, setups: [] }
+            ],
+            all_symbols: ["ZENTEC", "BEL", "DATAPATTNS", "HAL", "BDL", "GRSE", "ASTRAMICRO", "PARAS"]
+          },
+          {
+            rank: 2, prev_rank: 13, rank_delta: 11, wks_top7: 1, tenure: "New in Top 7 this week",
+            sector: "Specialty Chemicals", screener_url: "https://www.screener.in/market/",
+            score: 84, count: 48, leaders_count: 21, near_52wh_count: 27, uptrend_count: 34, uptrend_pct: 71,
+            support_level: "STRONG", support_text: "Strong — broad group uptrend",
+            ret_1d: 0.85, ret_1w: 3.8, ret_1m: 12.6, avg_rs: 79, setup_count: 1,
+            setup_stocks: [
+              { symbol: "SOLARINDS", name: "Solar Industries India Ltd", rs: 93, ltp: 1445, ret_1d: 2.6, ret_1m: 16.4, from_52wh: -0.4, above_50: true, setups: ["HR"] }
+            ],
+            leaders: [
+              { symbol: "SOLARINDS", name: "Solar Industries India Ltd", rs: 93, ltp: 1445, ret_1d: 2.6, ret_1m: 16.4, from_52wh: -0.4, above_50: true, setups: ["HR"] },
+              { symbol: "FLUOROCHEM", name: "Gujarat Fluorochemicals Ltd", rs: 89, ltp: 5411, ret_1d: 0.6, ret_1m: 11.9, from_52wh: -3.2, above_50: true, setups: [] },
+              { symbol: "NAVINFLUOR", name: "Navin Fluorine Intl Ltd", rs: 87, ltp: 4120, ret_1d: 1.4, ret_1m: 13.8, from_52wh: -2.9, above_50: true, setups: [] }
+            ],
+            all_symbols: ["SOLARINDS", "FLUOROCHEM", "NAVINFLUOR", "PIDILITIND", "DEEPAKNTR", "SRF"]
+          },
+          {
+            rank: 3, prev_rank: 4, rank_delta: 1, wks_top7: 3, tenure: "3+ weeks in Top 7",
+            sector: "Heavy Electrical Equipment", screener_url: "https://www.screener.in/market/",
+            score: 81, count: 32, leaders_count: 14, near_52wh_count: 19, uptrend_count: 23, uptrend_pct: 72,
+            support_level: "STRONG", support_text: "Strong — broad group uptrend",
+            ret_1d: 0.42, ret_1w: 2.9, ret_1m: 10.4, avg_rs: 81, setup_count: 1,
+            setup_stocks: [
+              { symbol: "CGPOWER", name: "CG Power & Industrial Solutions", rs: 95, ltp: 742, ret_1d: 0.34, ret_1m: 9.2, from_52wh: -1.8, above_50: true, setups: ["TR"] }
+            ],
+            leaders: [
+              { symbol: "CGPOWER", name: "CG Power & Industrial Solutions", rs: 95, ltp: 742, ret_1d: 0.34, ret_1m: 9.2, from_52wh: -1.8, above_50: true, setups: ["TR"] },
+              { symbol: "POWERINDIA", name: "Hitachi Energy India Ltd", rs: 92, ltp: 13840, ret_1d: 1.2, ret_1m: 14.5, from_52wh: -2.1, above_50: true, setups: [] },
+              { symbol: "ABB", name: "ABB India Ltd", rs: 84, ltp: 7620, ret_1d: -0.3, ret_1m: 7.4, from_52wh: -6.2, above_50: true, setups: [] }
+            ],
+            all_symbols: ["CGPOWER", "POWERINDIA", "ABB", "SIEMENS", "TRIL", "APARINDS"]
+          },
+          {
+            rank: 4, prev_rank: 3, rank_delta: -1, wks_top7: 3, tenure: "3+ weeks in Top 7",
+            sector: "Consumer Electronics & EMS", screener_url: "https://www.screener.in/market/",
+            score: 78, count: 18, leaders_count: 9, near_52wh_count: 12, uptrend_count: 13, uptrend_pct: 72,
+            support_level: "STRONG", support_text: "Strong — broad group uptrend",
+            ret_1d: 1.05, ret_1w: 3.1, ret_1m: 11.2, avg_rs: 80, setup_count: 2,
+            setup_stocks: [
+              { symbol: "DIXON", name: "Dixon Technologies (India) Ltd", rs: 92, ltp: 14050, ret_1d: 0.45, ret_1m: 12.1, from_52wh: -2.6, above_50: true, setups: ["TR"] },
+              { symbol: "KAYNES", name: "Kaynes Technology India Ltd", rs: 91, ltp: 972, ret_1d: 1.25, ret_1m: 18.5, from_52wh: -0.9, above_50: true, setups: ["EP"] }
+            ],
+            leaders: [
+              { symbol: "DIXON", name: "Dixon Technologies (India) Ltd", rs: 92, ltp: 14050, ret_1d: 0.45, ret_1m: 12.1, from_52wh: -2.6, above_50: true, setups: ["TR"] },
+              { symbol: "KAYNES", name: "Kaynes Technology India Ltd", rs: 91, ltp: 972, ret_1d: 1.25, ret_1m: 18.5, from_52wh: -0.9, above_50: true, setups: ["EP"] },
+              { symbol: "AMBER", name: "Amber Enterprises India Ltd", rs: 85, ltp: 6420, ret_1d: 0.4, ret_1m: 8.6, from_52wh: -5.1, above_50: true, setups: [] }
+            ],
+            all_symbols: ["DIXON", "KAYNES", "AMBER", "PGEL", "SYRMA"]
+          },
+          {
+            rank: 5, prev_rank: 5, rank_delta: 0, wks_top7: 3, tenure: "3+ weeks in Top 7",
+            sector: "Pharmaceuticals", screener_url: "https://www.screener.in/market/",
+            score: 75, count: 64, leaders_count: 19, near_52wh_count: 38, uptrend_count: 42, uptrend_pct: 66,
+            support_level: "STRONG", support_text: "Strong — broad group uptrend",
+            ret_1d: -0.35, ret_1w: 1.4, ret_1m: 6.2, avg_rs: 73, setup_count: 0,
+            setup_stocks: [],
+            leaders: [
+              { symbol: "DIVISLAB", name: "Divi's Laboratories Ltd", rs: 90, ltp: 6180, ret_1d: 0.4, ret_1m: 9.8, from_52wh: -2.3, above_50: true, setups: [] },
+              { symbol: "SUNPHARMA", name: "Sun Pharmaceutical Inds Ltd", rs: 83, ltp: 1895, ret_1d: -0.2, ret_1m: 5.4, from_52wh: -4.1, above_50: true, setups: [] }
+            ],
+            all_symbols: ["DIVISLAB", "SUNPHARMA", "LUPIN", "TORNTPHARM", "CIPLA"]
+          },
+          {
+            rank: 6, prev_rank: 14, rank_delta: 8, wks_top7: 1, tenure: "New in Top 7 this week",
+            sector: "Cables - Electricals", screener_url: "https://www.screener.in/market/",
+            score: 72, count: 14, leaders_count: 6, near_52wh_count: 8, uptrend_count: 8, uptrend_pct: 57,
+            support_level: "MODERATE", support_text: "Moderate — selective uptrend",
+            ret_1d: 0.92, ret_1w: 3.4, ret_1m: 8.7, avg_rs: 74, setup_count: 0,
+            setup_stocks: [],
+            leaders: [
+              { symbol: "POLYCAB", name: "Polycab India Ltd", rs: 88, ltp: 7120, ret_1d: 1.1, ret_1m: 10.2, from_52wh: -3.5, above_50: true, setups: [] },
+              { symbol: "KEI", name: "KEI Industries Ltd", rs: 82, ltp: 4410, ret_1d: 0.7, ret_1m: 8.1, from_52wh: -6.8, above_50: true, setups: [] }
+            ],
+            all_symbols: ["POLYCAB", "KEI", "FINCABLES", "RRKABEL"]
+          },
+          {
+            rank: 7, prev_rank: 6, rank_delta: -1, wks_top7: 2, tenure: "2 weeks in Top 7",
+            sector: "Speciality Retail", screener_url: "https://www.screener.in/market/",
+            score: 69, count: 24, leaders_count: 8, near_52wh_count: 13, uptrend_count: 14, uptrend_pct: 58,
+            support_level: "MODERATE", support_text: "Moderate — selective uptrend",
+            ret_1d: 0.65, ret_1w: 2.1, ret_1m: 7.4, avg_rs: 72, setup_count: 1,
+            setup_stocks: [
+              { symbol: "TRENT", name: "Trent Ltd", rs: 96, ltp: 5840, ret_1d: 1.85, ret_1m: 13.2, from_52wh: -2.1, above_50: true, setups: ["VCP"] }
+            ],
+            leaders: [
+              { symbol: "TRENT", name: "Trent Ltd", rs: 96, ltp: 5840, ret_1d: 1.85, ret_1m: 13.2, from_52wh: -2.1, above_50: true, setups: ["VCP"] },
+              { symbol: "TITAN", name: "Titan Company Ltd", rs: 81, ltp: 3680, ret_1d: 0.4, ret_1m: 6.1, from_52wh: -5.4, above_50: true, setups: [] }
+            ],
+            all_symbols: ["TRENT", "TITAN", "KALYANKJIL", "DMART"]
+          }
+        ]
       });
     }
 
-    // --- EVENT WIRING ---
+    // --- EVENT LISTENERS ---
+    const MODE_BARS = { VF: "vfBar", VCP: "vcpBar", HTF: "htfBar", EP: "epBar", HR: "hrBar", TR: "trBar", SEC: "secBar" };
+
     document.querySelectorAll("#modeSwitch .mode-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         document.querySelectorAll("#modeSwitch .mode-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         activeMode = btn.dataset.mode;
-        ["VF", "VCP", "HTF", "EP", "HR"].forEach(m => {
-          document.getElementById(m.toLowerCase() + "Bar").classList.toggle("hidden", activeMode !== m);
+        Object.entries(MODE_BARS).forEach(([m, barId]) => {
+          document.getElementById(barId).classList.toggle("hidden", m !== activeMode);
         });
         render(true);
       });
     });
 
-    function wireSegmented(containerId, attr, setter) {
+    function bindSegTabs(containerId, attr, setter) {
       document.querySelectorAll(`#${containerId} .seg-btn`).forEach(btn => {
         btn.addEventListener("click", () => {
           document.querySelectorAll(`#${containerId} .seg-btn`).forEach(b => b.classList.remove("active"));
@@ -1976,28 +2809,53 @@
       });
     }
 
-    wireSegmented("vfTierTabs", "tier", v => vfTier = v);
-    wireSegmented("vcpStatusTabs", "status", v => vcpStatus = v);
-    wireSegmented("htfStatusTabs", "status", v => htfStatus = v);
-    wireSegmented("epStatusTabs", "status", v => epStatus = v);
-    wireSegmented("hrStatusTabs", "status", v => hrStatus = v);
+    bindSegTabs("vfTierTabs", "tier", v => { vfTier = v; });
+    bindSegTabs("vcpStatusTabs", "status", v => { vcpStatus = v; });
+    bindSegTabs("htfStatusTabs", "status", v => { htfStatus = v; });
+    bindSegTabs("epStatusTabs", "status", v => { epStatus = v; });
+    bindSegTabs("hrStatusTabs", "status", v => { hrStatus = v; });
+    bindSegTabs("trTfTabs", "tf", v => { trTfFilter = v; });
+    bindSegTabs("secScopeTabs", "scope", v => { secScope = v; });
 
     [
       "vfSearch", "vfRsFilter", "vfCandleFilter", "vfDaysFilter", "vfTurnoverFilter", "vfSortFilter",
       "vcpSearch", "vcpRsFilter", "vcpTFilter", "vcpTightFilter", "vcpDryFilter", "vcpSortFilter",
       "htfSearch", "htfPoleFilter", "htfDepthFilter", "htfSortFilter",
       "epSearch", "epGainFilter", "epVolFilter", "epDaysFilter", "epSortFilter",
-      "hrSearch", "hrTouchFilter", "hrRsFilter", "hrSortFilter"
+      "hrSearch", "hrTouchFilter", "hrRsFilter", "hrSortFilter",
+      "trSearch", "trRsFilter", "trPatternFilter", "trSpreadFilter", "trSortFilter",
+      "secSearch", "secSupportFilter", "secSortFilter"
     ].forEach(id => {
-      document.getElementById(id).addEventListener("input", () => render(true));
-      document.getElementById(id).addEventListener("change", () => render(true));
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener("input", () => render(true));
+      el.addEventListener("change", () => render(true));
+    });
+
+    // Copy All split button & dropdown
+    document.getElementById("copyAllBtn").addEventListener("click", () => copyWholeList("tv"));
+    document.getElementById("copyDropBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      document.getElementById("copyMenu").classList.toggle("hidden");
+    });
+    document.querySelectorAll("#copyMenu .copy-item").forEach(item => {
+      item.addEventListener("click", (e) => {
+        e.stopPropagation();
+        document.getElementById("copyMenu").classList.add("hidden");
+        copyWholeList(item.dataset.fmt);
+      });
+    });
+    document.addEventListener("click", () => {
+      document.getElementById("copyMenu").classList.add("hidden");
     });
 
     document.getElementById("moreBtn").addEventListener("click", appendMore);
 
     document.getElementById("layoutBtn").addEventListener("click", () => {
       oneCol = !oneCol;
-      document.getElementById("grid").classList.toggle("one-col", oneCol);
+      if (activeMode !== "SEC") {
+        document.getElementById("grid").classList.toggle("one-col", oneCol);
+      }
       document.getElementById("layoutBtn").textContent = oneCol ? "1-Col" : "2-Col";
       setTimeout(redrawAllCharts, 40);
     });
@@ -2026,9 +2884,8 @@
         const res = await fetch("./data.json?t=" + Date.now());
         if (!res.ok) throw new Error("No data.json");
         const data = await res.json();
-        hydratePayload(data);
-      } catch (e) {
-        dataLoaded = false;
+        applyPayload(data);
+      } catch (_) {
         document.getElementById("meta").textContent = "Preview Mode";
         render(true);
       }

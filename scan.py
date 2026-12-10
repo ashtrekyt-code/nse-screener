@@ -35,11 +35,12 @@ MIN_TURNOVER_CR = 1.0
 
 # VCP RULES (all must pass)
 #   1. Resistance is a horizontal line OR a sloping trendline
-#   2. At least VCP_MIN_TOUCHES separate touches of that line
+#   2. 3 touches of that line (PIVOT_READY / BREAKOUT); 2 touches with price coming back = FORMING
 #   3. Every dip forms a HIGHER LOW than the dip before it
 #   4. Every dip is shallower, on less volume
-#   5. Dip lengths follow VCP_MIN_LEG_DAYS, so the shortest possible base is 35 days (7 weeks)
+#   5. 1st dip >= 15 days, 2nd >= 8 days, 3rd may still be forming
 VCP_MIN_TOUCHES = 3
+VCP_FORMING_MAX_BELOW_PCT = 8.0  # with only 2 touches, price must be back this close to the line
 VCP_MIN_RS = 70
 VCP_MAX_BASE_DAYS = 325          # 65 weeks
 VCP_MAX_BELOW_PIVOT_PCT = 12.0
@@ -47,7 +48,7 @@ VCP_MAX_BASE_DEPTH = 45.0
 VCP_MAX_FINAL_DEPTH = 15.0
 VCP_MAX_DRY_RATIO = 0.85
 VCP_MAX_LEG_VOL_RATIO = 0.85     # last contraction volume vs the first
-VCP_MIN_LEG_DAYS = [20, 10, 5]   # 1st dip >= 4 weeks, 2nd >= 2, 3rd and later >= 1
+VCP_MIN_LEG_DAYS = [15, 8, 4]    # days between touches: 1st dip, 2nd dip, later ones (the latest may be shorter)
 VCP_MAX_SLOPE_PCT = 15.0         # TRENDLINE: the line may slope up or down this much across the base
 VCP_BREAKOUT_LOOKBACK = 5        # sessions
 VCP_BREAKOUT_VOL_MULT = 1.4      # x 50D average volume on the breakout day
@@ -337,7 +338,7 @@ def analyze_vcp(symbol: str, name: str, df: pd.DataFrame) -> dict | None:
         usable = [i for i in swings if i < end - 2]
         for start in usable:
             L = end - start
-            if L < sum(VCP_MIN_LEG_DAYS):
+            if L < sum(VCP_MIN_LEG_DAYS[:2]):
                 continue
             top = float(hs_all[start])
             # candidate resistance lines (price change per bar): flat, or sloped through a later swing high
@@ -372,31 +373,37 @@ def analyze_vcp(symbol: str, name: str, df: pd.DataFrame) -> dict | None:
                 if i <= start or hs_all[i] < zone[i]:
                     continue
                 prev = touches[-1]
-                if i - prev >= 5 and ls_all[prev + 1 : i].min() <= hs_all[prev] * (1.0 - VCP_MIN_PULLBACK):
+                need = VCP_MIN_LEG_DAYS[min(len(touches) - 1, 2)]
+                if i - prev >= need and ls_all[prev + 1 : i].min() <= hs_all[prev] * (1.0 - VCP_MIN_PULLBACK):
                     touches.append(i)
                 elif hs_all[i] > hs_all[prev] and len(touches) > 1:
                     touches[-1] = i
-            if not (VCP_MIN_TOUCHES <= len(touches) <= 6):
+            if not (2 <= len(touches) <= 6):
                 return None
 
             # one contraction runs from a touch to the next touch (the last one runs to today)
             legs = touches + [end]
             durs = [y - x for x, y in zip(legs, legs[1:])]
-            min_days = VCP_MIN_LEG_DAYS + [VCP_MIN_LEG_DAYS[-1]] * len(durs)
-            if any(d < m for d, m in zip(durs, min_days)):
+            forming = len(touches) < VCP_MIN_TOUCHES
+            # only completed dips have a minimum length; the latest one with 3+ touches may be brand new
+            done = durs[:2] if forming else durs[:-1]
+            min_days = VCP_MIN_LEG_DAYS[:2] + [VCP_MIN_LEG_DAYS[-1]] * len(durs)
+            if any(d < m for d, m in zip(done, min_days)):
+                return None
+            if forming and (cs_all[end - 1] / pivot - 1.0) * 100.0 < -VCP_FORMING_MAX_BELOW_PCT:
                 return None
             pairs = [(x, x + 1 + int(np.argmin(ls_all[x + 1 : y]))) for x, y in zip(legs, legs[1:])]
             depths = [(1.0 - ls_all[t] / hs_all[p]) * 100.0 for p, t in pairs]
             t_lows = [ls_all[t] for _, t in pairs]
-            if depths[-1] < VCP_MIN_PULLBACK * 100.0:
+            if forming and depths[-1] < VCP_MIN_PULLBACK * 100.0:
                 return None
-            if not (depths[0] <= VCP_MAX_BASE_DEPTH and depths[-1] <= VCP_MAX_FINAL_DEPTH):
+            if not (depths[0] <= VCP_MAX_BASE_DEPTH and (forming or depths[-1] <= VCP_MAX_FINAL_DEPTH)):
                 return None
             # each dip shallower, each dip's low HIGHER than the previous one
             if any(y >= x for x, y in zip(depths, depths[1:])) or any(y <= x for x, y in zip(t_lows, t_lows[1:])):
                 return None
             # volume must shrink from one contraction to the next
-            leg_vol = [float(np.mean(vs_all[x:y])) for x, y in zip(legs, legs[1:])]
+            leg_vol = [float(np.median(vs_all[x:y])) for x, y in zip(legs, legs[1:])]
             if any(y >= x for x, y in zip(leg_vol, leg_vol[1:])) or leg_vol[-1] > leg_vol[0] * VCP_MAX_LEG_VOL_RATIO:
                 return None
             prior = df.iloc[max(0, start - 252) : start]
@@ -416,13 +423,14 @@ def analyze_vcp(symbol: str, name: str, df: pd.DataFrame) -> dict | None:
     status, bo_idx = None, None
     b = find_base(n)
     if b:
-        near = (cs_all[-1] / b["pivot"] - 1.0) * 100.0 >= -VCP_READY_MAX_BELOW_PCT
+        near = (len(b["touches"]) >= VCP_MIN_TOUCHES
+                and (cs_all[-1] / b["pivot"] - 1.0) * 100.0 >= -VCP_READY_MAX_BELOW_PCT)
         status = "PIVOT_READY" if near else "FORMING"
     else:
         # breakout: a high-volume close above the line in the last few sessions that still holds
         for e in range(n - VCP_BREAKOUT_LOOKBACK, n):
             cand = find_base(e)
-            if not cand:
+            if not cand or len(cand["touches"]) < VCP_MIN_TOUCHES:
                 continue
             line = cand["pivot"] + cand["slope"]
             if (vs_all[e] >= VCP_BREAKOUT_VOL_MULT * float(vol50.iloc[e - 1])
@@ -439,7 +447,7 @@ def analyze_vcp(symbol: str, name: str, df: pd.DataFrame) -> dict | None:
     return {
         "symbol": symbol, "name": name, "status": status,
         "line_start": round(b["line_start"], 2),
-        "textbook": bool(depths[-1] <= 6.0 and b["dry"] <= 0.70),
+        "textbook": bool(len(b["touches"]) >= VCP_MIN_TOUCHES and depths[-1] <= 6.0 and b["dry"] <= 0.70),
         "breakout_date": dates[bo_idx] if bo_idx is not None else None,
         "ltp": round(c_now, 2), "day_chg_pct": latest_day_change(df),
         "pivot": round(pivot, 2), "dist_pivot_pct": round(float((cs_all[-1] / pivot - 1.0) * 100.0), 2),

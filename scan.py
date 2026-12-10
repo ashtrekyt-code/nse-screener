@@ -175,6 +175,10 @@ def compute_rs_raw_arr(closes: np.ndarray) -> float | None:
     return (w_sum / w_tot) if w_tot > 0 else None
 
 
+# selectable RS periods (trading days) for the page's RS dropdown
+RS_PERIODS = {"1M": 21, "3M": 63, "6M": 126, "1Y": 252}
+
+
 def percentile_rank_map(score_map: dict[str, float]) -> dict[str, int]:
     """Convert raw scores into 1..99 percentile ratings."""
     if not score_map:
@@ -1174,6 +1178,7 @@ def main():
 
     vf_res, vcp_cand, htf_res, ep_res, hr_cand, tr_cand, bp_cand = [], [], [], [], [], [], []
     rs_scores: dict[str, float] = {}
+    period_ret: dict[str, dict[str, float]] = {k: {} for k in RS_PERIODS}
     rs_hist_raw: dict[int, dict[str, float]] = {1: {}, 2: {}, 3: {}}
     stock_stats: dict[str, dict] = {}
     bars_map: dict[str, list] = {}
@@ -1209,6 +1214,10 @@ def main():
                 rs_raw = compute_rs_raw_arr(df_sym["Close"].to_numpy(dtype=float))
                 if rs_raw is not None:
                     rs_scores[sym] = rs_raw
+                closes = df_sym["Close"].to_numpy(dtype=float)
+                for key, days in RS_PERIODS.items():
+                    if len(closes) > days and closes[-1 - days] > 0:
+                        period_ret[key][sym] = float(closes[-1] / closes[-1 - days] - 1.0)
 
                 snap, h_rs = extract_stock_snapshot(df_sym)
                 if snap is not None:
@@ -1240,6 +1249,7 @@ def main():
         time.sleep(SLEEP_BETWEEN_BATCHES)
 
     rs_ratings = percentile_rank_map(rs_scores)
+    period_rs = {k: percentile_rank_map(v) for k, v in period_ret.items()}
     sector_map = load_or_fetch_sectors(set(symbols))
     sym_to_sec = {s: ind for ind, info in sector_map.items() for s in info.get("symbols", [])}
     for cust_name, members in CUSTOM_SECTORS.items():
@@ -1253,8 +1263,11 @@ def main():
         kept = []
         for r in rows:
             rs = rs_ratings.get(r["symbol"], 50 if min_rs == 0 else 0)
-            if rs >= min_rs:
+            # keep it if ANY RS period passes; the page then filters by the period you pick
+            best_rs = max([rs] + [v.get(r["symbol"]) or 0 for v in period_rs.values()])
+            if best_rs >= min_rs:
                 r["rs_rating"] = rs
+                r["rs_p"] = {k: v.get(r["symbol"]) for k, v in period_rs.items()}
                 r["sector"] = sym_to_sec.get(r["symbol"], "")
                 kept.append(r)
         return kept
@@ -1286,7 +1299,10 @@ def main():
 
     sym_setups: dict[str, list[str]] = {}
     for lbl, grp in (("VCP", vcp_res), ("HTF", htf_res), ("EP", ep_res), ("HR", hr_res), ("TR", tr_res)):
+        floor = {"VCP": VCP_MIN_RS, "HR": HR_MIN_RS, "TR": TR_MIN_RS}.get(lbl, 0)
         for r in grp:
+            if r["rs_rating"] < floor:
+                continue
             sym_setups.setdefault(r["symbol"], []).append(lbl)
 
     sec_res = compute_sector_rankings(sector_map, stock_stats, rs_ratings, rs_hist_raw, sym_setups, symbol_map)
@@ -1307,6 +1323,7 @@ def main():
         "bp_count": len(bp_res),
         "bp_asof": datetime.now(ist).strftime("%Y-%m-%d"),
         "sector_count": len(sec_res),
+        "rs_min": {"VCP": VCP_MIN_RS, "HR": HR_MIN_RS, "TR": TR_MIN_RS},
         "bars_map": bars_map,
         "results": vf_res,
         "vcp_results": vcp_res,

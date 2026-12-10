@@ -1012,6 +1012,13 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
               <button type="button" class="copy-item" data-fmt="saved">Copy ★ Saved Watchlist</button>
             </div>
           </div>
+          <select id="rsPeriod" class="icon-btn" title="Period used for the RS score">
+            <option value="">RS: Default</option>
+            <option value="1M">RS: 1 Month</option>
+            <option value="3M">RS: 3 Months</option>
+            <option value="6M">RS: 6 Months</option>
+            <option value="1Y">RS: 1 Year</option>
+          </select>
           <button type="button" class="icon-btn" id="layoutBtn">2-Col</button>
           <button type="button" class="icon-btn" id="themeBtn">Light Mode</button>
         </div>
@@ -2996,6 +3003,30 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       });
     }
 
+    let scanRows = null, rsMin = {};   // everything the scan saved, before the RS rule
+
+    // re-run the RS rule with the chosen period (every tab except Top Sectors)
+    function applyRsPeriod() {
+      if (!scanRows) return;
+      const key = document.getElementById("rsPeriod").value;
+      const pick = (rows, min = 0) => rows.filter(r => {
+        if (r.rs_default === undefined) r.rs_default = r.rs_rating ?? null;
+        r.rs_rating = key ? (r.rs_p?.[key] ?? null) : r.rs_default;
+        return (r.rs_rating ?? 0) >= min;
+      });
+      vfRows = pick(scanRows.vf); vcpRows = pick(scanRows.vcp, rsMin.VCP); htfRows = pick(scanRows.htf);
+      epRows = pick(scanRows.ep); hrRows = pick(scanRows.hr, rsMin.HR); trRows = pick(scanRows.tr, rsMin.TR);
+      bpRows = pick(scanRows.bp);
+      Object.entries({ vf: vfRows, vcp: vcpRows, htf: htfRows, ep: epRows, hr: hrRows, tr: trRows, bp: bpRows })
+        .forEach(([id, rows]) => { document.getElementById(`m-${id}`).textContent = rows.length; });
+    }
+
+    document.getElementById("rsPeriod").addEventListener("change", e => {
+      try { localStorage.setItem("rsPeriod", e.target.value); } catch (_) {}
+      applyRsPeriod();
+      render(true);
+    });
+
     function applyPayload(data) {
       dataLoaded = true;
       barsMap = data.bars_map || {};
@@ -3020,6 +3051,14 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       document.getElementById("m-tr").textContent = trRows.length;
       document.getElementById("m-bp").textContent = bpRows.length;
       document.getElementById("m-sec").textContent = secRows.length;
+      // only offer the period choice once the scan has produced the numbers
+      scanRows = { vf: vfRows, vcp: vcpRows, htf: htfRows, ep: epRows, hr: hrRows, tr: trRows, bp: bpRows };
+      rsMin = data.rs_min || {};
+      const rsSel = document.getElementById("rsPeriod");
+      const hasPeriods = Object.values(scanRows).some(rows => rows.some(r => r.rs_p));
+      rsSel.disabled = !hasPeriods;
+      try { rsSel.value = hasPeriods ? (localStorage.getItem("rsPeriod") || "") : ""; } catch (_) {}
+      applyRsPeriod();
       {
         const mEl = document.getElementById("meta");
         let t = `${data.updated_at} · ${data.scanned_count}${data.universe_count ? "/" + data.universe_count : ""} NSE`;

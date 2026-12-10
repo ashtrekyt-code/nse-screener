@@ -3600,6 +3600,46 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       return [0];
     }
 
+    function stockPe(d) {
+      const hit = (d?.ratios_top || []).find(([k]) => /stock p\/e/i.test(k));
+      const v = hit ? parseFloat(String(hit[1]).replace(/,/g, "")) : NaN;
+      return v > 0 ? v : null;   // no P/E for loss-making or missing data
+    }
+
+    // industry P/E = median P/E of the same-industry companies we have fundamentals for
+    async function renderPeCompare(d) {
+      const box = document.getElementById("fundPe");
+      if (!box) return;
+      const sec = secRows.find(s => (s.all_symbols || []).includes(d.symbol));
+      const note = t => { box.innerHTML = `<h3>P/E vs industry</h3><div class="fund-note">${t}</div>`; };
+      if (!sec) return note("No industry group found for this company in the latest scan.");
+      const index = await loadFundIndex();
+      const saved = new Set(index.filter(o => o.has).map(o => o.s));
+      const peers = sec.all_symbols.filter(s => s !== d.symbol && saved.has(s));
+      note(`Comparing with ${fEsc(sec.sector)}…`);
+      const pes = (await Promise.all(peers.map(async s => {
+        try {
+          if (!fundCache[s]) {
+            const res = await fetch(`./fund/${encodeURIComponent(s)}.json`);
+            if (res.ok) fundCache[s] = await res.json();
+          }
+          return stockPe(fundCache[s]);
+        } catch (_) { return null; }
+      }))).filter(v => v !== null).sort((a, b) => a - b);
+      if (fundData !== d || !box.isConnected) return;   // user moved to another company
+      if (pes.length < 3) return note(`Only ${pes.length} other ${fEsc(sec.sector)} companies have a P/E saved, too few to compare.`);
+      const mid = Math.floor(pes.length / 2);
+      const ind = pes.length % 2 ? pes[mid] : (pes[mid - 1] + pes[mid]) / 2;
+      const own = stockPe(d);
+      const diff = own === null ? null : (own / ind - 1) * 100;
+      const verdict = diff === null ? "No P/E for this company (loss-making or missing)."
+        : `${Math.abs(diff).toFixed(0)}% ${diff >= 0 ? "higher" : "lower"} than the industry median.`;
+      box.innerHTML = `<h3>P/E vs industry</h3><div class="fund-ratios">
+        <div class="fund-ratio"><small>Stock P/E</small><strong>${own === null ? "—" : own.toFixed(1)}</strong></div>
+        <div class="fund-ratio"><small>Industry P/E (median)</small><strong>${ind.toFixed(1)}</strong></div></div>
+        <div class="fund-note">${verdict} ${fEsc(sec.sector)}, based on ${pes.length} companies.</div>`;
+    }
+
     function renderFund() {
       const d = fundData, body = document.getElementById("fundBody");
       if (!d) return;
@@ -3612,6 +3652,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       if ((d.ratios_top || []).length) h += `<div class="fund-ratios">${d.ratios_top.map(([k, v]) => `<div class="fund-ratio"><small>${fEsc(k)}</small><strong>${fEsc(v || "—")}</strong></div>`).join("")}</div>`;
       h += `<div class="fund-note">${fEsc(d.basis || "")}${d.basis ? " · " : ""}Fetched ${fEsc(d.updated || "")} from Screener.in</div></div>`;
 
+      h += `<div class="fund-card" id="fundPe"></div>`;
       if ((d.pros || []).length || (d.cons || []).length) {
         h += `<div class="fund-two">
           <div class="fund-card fund-pro"><h3>Pros</h3>${d.pros.length ? `<ul>${d.pros.map(x => `<li>${fEsc(x)}</li>`).join("")}</ul>` : `<div class="fund-note">None flagged.</div>`}</div>
@@ -3625,6 +3666,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       h += `<div class="fund-card"><div class="fund-tabs segmented" id="fundTabs">${tabs.map(([k, l]) => `<button type="button" class="seg-btn ${k === fundTab ? "active" : ""}" data-tab="${k}">${l}</button>`).join("")}</div><div id="fundTabBody"></div></div>`;
       body.innerHTML = h;
       renderFundTab();
+      renderPeCompare(d);
     }
 
     function renderFundTab() {

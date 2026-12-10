@@ -34,8 +34,16 @@ MIN_HISTORY_DAYS = 65
 MIN_TURNOVER_CR = 1.0
 
 VCP_MIN_RS = 70
-VCP_MIN_BASE_DAYS = 13
-VCP_MAX_BASE_DAYS = 90
+VCP_MIN_BASE_DAYS = 15           # 3 weeks
+VCP_MAX_BASE_DAYS = 325          # 65 weeks
+VCP_POWER_PLAY_MIN_DAYS = 10     # only after a 100%+ run in under 8 weeks on heavy volume
+VCP_MAX_BELOW_PIVOT_PCT = 12.0
+VCP_MAX_BASE_DEPTH = 45.0
+VCP_MAX_FINAL_DEPTH = 15.0
+VCP_MAX_DRY_RATIO = 0.85
+VCP_MAX_LEG_VOL_RATIO = 0.85     # last contraction volume vs the first
+VCP_TOUCH_TOL = 0.04             # highs within 4% of resistance count as a touch
+VCP_MIN_PULLBACK = 0.03          # price must fall 3% between touches
 VCP_MIN_PRIOR_GAIN = 25.0
 VCP_READY_MAX_BELOW_PCT = 3.0    # PIVOT_READY = close within 0-3% below pivot; farther below (up to 12%) = FORMING
 
@@ -165,10 +173,10 @@ def percentile_rank_map(score_map: dict[str, float]) -> dict[str, int]:
     return {sym: max(1, min(99, int(round((idx / total) * 98)) + 1)) for idx, sym in enumerate(ordered)}
 
 
-def build_bars(df: pd.DataFrame) -> list[list]:
+def build_bars(df: pd.DataFrame, n_bars: int = 0) -> list[list]:
     """Serialize last CHART_DAYS of OHLCV bars compactly."""
     bars = []
-    for idx, row in df.tail(CHART_DAYS).iterrows():
+    for idx, row in df.tail(max(CHART_DAYS, n_bars)).iterrows():
         o, h, l, c = (round(float(row[k]), 2) for k in ("Open", "High", "Low", "Close"))
         bars.append([idx.strftime("%Y-%m-%d"), o, max(o, h, c), min(o, l, c), c, int(row["Volume"])])
     return bars
@@ -182,9 +190,9 @@ def latest_day_change(df: pd.DataFrame) -> float:
     return round(((c_now - c_prev) / c_prev) * 100.0, 2) if c_prev > 0 else 0.0
 
 
-def tail_sma(series: pd.Series) -> list[float | None]:
+def tail_sma(series: pd.Series, n_bars: int = 0) -> list[float | None]:
     """Return last CHART_DAYS values of a rolling series as JSON-safe list."""
-    return [None if np.isnan(x) else round(float(x), 2) for x in series.tail(CHART_DAYS)]
+    return [None if np.isnan(x) else round(float(x), 2) for x in series.tail(max(CHART_DAYS, n_bars))]
 
 
 # ---------------- 1. VOLUME FOOTPRINT ----------------
@@ -286,7 +294,7 @@ def analyze_vcp(symbol: str, name: str, df: pd.DataFrame) -> dict | None:
     avg_turn = float((close.tail(20) * vol.tail(20)).mean()) / 1e7
     if avg_turn < MIN_TURNOVER_CR:
         return None
-    if not (c_now >= s50 * 0.97 and c_now > s150 > s200 and s50 > s150 and s200 > s200_1m * 0.998):
+    if not (c_now > s50 > s150 > s200 and s200 > s200_1m):
         return None
 
     sma200_up_m = 1 if s200 > s200_1m else 0
@@ -302,116 +310,113 @@ def analyze_vcp(symbol: str, name: str, df: pd.DataFrame) -> dict | None:
         return None
     above_low = ((c_now / low_52w) - 1.0) * 100.0
     from_high = ((c_now / high_52w) - 1.0) * 100.0
-    if above_low < 25.0 or from_high < -25.0:
+    if above_low < 30.0 or from_high < -25.0:
         return None
 
-    best, tested = None, set()
-    for lb in (90, 70, 52, 36, 24):
-        if len(df) < lb + 30:
-            continue
-        sl = df.iloc[-lb:-8]
-        if sl.empty:
-            continue
-        start_pos = int(df.index.get_loc(sl["High"].idxmax()))
-        if start_pos in tested:
-            continue
-        tested.add(start_pos)
+    hs_all, ls_all, cs_all, vs_all = (x.to_numpy(dtype=float) for x in (high, low, close, vol))
+    n = len(df)
+    # swing highs: highest high within 3 bars on each side (2 on the right is enough near the end)
+    swings = [i for i in range(max(3, n - VCP_MAX_BASE_DAYS), n - 2)
+              if hs_all[i] >= hs_all[i - 3 : i + 4].max()]
 
-        base_df = df.iloc[start_pos:]
-        L = len(base_df)
-        if not (VCP_MIN_BASE_DAYS <= L <= VCP_MAX_BASE_DAYS):
+    best = None
+    for start in swings:
+        L = n - start
+        if L < VCP_MIN_BASE_DAYS:
             continue
-        prior = df.iloc[max(0, start_pos - 252) : start_pos]
+        pivot = float(hs_all[start:].max())          # the flat resistance line
+        zone = pivot * (1.0 - VCP_TOUCH_TOL)
+        # the first touch must be at resistance, and no later close may clearly clear it
+        if hs_all[start] < zone or float(cs_all[start + 1 :].max()) > hs_all[start] * 1.01:
+            continue
+        dist_piv = (cs_all[-1] / pivot - 1.0) * 100.0
+        if not (-VCP_MAX_BELOW_PIVOT_PCT <= dist_piv <= 0.0):
+            continue
+
+        # judge the whole base from its first touch, so an earlier failed dip can't be skipped
+        if any(zone <= hs_all[e] <= pivot * (1.0 + VCP_TOUCH_TOL) and float(cs_all[e + 1 :].max()) <= hs_all[e] * 1.01
+               for e in swings if e < start and n - e <= VCP_MAX_BASE_DAYS):
+            continue
+
+        # separate touches: price must fall out of the zone and pull back before it counts again
+        touches = [start]
+        for i in swings:
+            if i <= start or hs_all[i] < zone:
+                continue
+            prev = touches[-1]
+            if i - prev >= 5 and ls_all[prev + 1 : i].min() <= hs_all[prev] * (1.0 - VCP_MIN_PULLBACK):
+                touches.append(i)
+            elif hs_all[i] > hs_all[prev] and len(touches) > 1:
+                touches[-1] = i
+        if len(touches) < 2:
+            continue
+
+        pairs = []
+        for p, nxt in zip(touches, touches[1:] + [n]):
+            if nxt - p < 2:
+                continue
+            t = p + 1 + int(np.argmin(ls_all[p + 1 : nxt]))
+            if ls_all[t] <= hs_all[p] * (1.0 - VCP_MIN_PULLBACK):
+                pairs.append((p, t))
+        if not (2 <= len(pairs) <= 6):
+            continue
+
+        t_lows = [ls_all[t] for _, t in pairs]
+        # the main rule: every low is higher than the one before it
+        if any(y <= x for x, y in zip(t_lows, t_lows[1:])):
+            continue
+        if float(ls_all[pairs[-1][1] :].min()) < t_lows[-1]:
+            continue
+        depths = [(1.0 - ls_all[t] / hs_all[p]) * 100.0 for p, t in pairs]
+        if not (depths[0] <= VCP_MAX_BASE_DEPTH and depths[-1] <= VCP_MAX_FINAL_DEPTH and depths[-1] < depths[0]):
+            continue
+
+        # every dip must be shallower than the one before it
+        if any(y >= x for x, y in zip(depths, depths[1:])):
+            continue
+        # volume must shrink from one contraction to the next
+        legs = [p for p, _ in pairs] + [n]
+        leg_vol = [float(np.mean(vs_all[x:y])) for x, y in zip(legs, legs[1:])]
+        if any(y >= x for x, y in zip(leg_vol, leg_vol[1:])) or leg_vol[-1] > leg_vol[0] * VCP_MAX_LEG_VOL_RATIO:
+            continue
+
+        prior = df.iloc[max(0, start - 252) : start]
         if len(prior) < 20:
             continue
-        p_low, left_hi = float(prior["Low"].min()), float(base_df["High"].iloc[0])
-        if p_low <= 0:
-            continue
-        prior_gain = ((left_hi / p_low) - 1.0) * 100.0
+        prior_gain = (hs_all[start] / float(prior["Low"].min()) - 1.0) * 100.0
         if prior_gain < VCP_MIN_PRIOR_GAIN:
             continue
 
-        hs, ls, cs, vs = (base_df[k].to_numpy(dtype=float) for k in ("High", "Low", "Close", "Volume"))
-        v50s = vol50.iloc[start_pos:].to_numpy(dtype=float)
-        dates = [d.strftime("%Y-%m-%d") for d in base_df.index]
+        v50_now = float(vol50.iloc[-1])
+        dry_r = float(np.median(vs_all[-7:])) / v50_now
+        if dry_r > VCP_MAX_DRY_RATIO:
+            continue
+        today_vr = vs_all[-1] / v50_now
 
-        for rev in (0.035, 0.05, 0.07, 0.022):
-            pairs = extract_contractions(hs, ls, rev)
-            if len(pairs) < 2:
-                continue
-            if len(pairs) > 4:
-                pairs = [pairs[0]] + pairs[-3:]
-
-            depths, durs, t_lows, m_vols = [], [], [], []
-            ok = True
-            for p, t in pairs:
-                if hs[p] <= 0 or t <= p:
-                    ok = False
-                    break
-                depths.append(((hs[p] - ls[t]) / hs[p]) * 100.0)
-                durs.append(t - p)
-                t_lows.append(ls[t])
-                m_vols.append(float(np.median(vs[p : t + 1])))
-            if not ok or not (5.5 <= depths[0] <= 42.0) or not (1.2 <= depths[-1] <= 13.0):
-                continue
-
-            strict_no_cut = True
-            for k in range(1, len(pairs)):
-                if depths[k] > depths[k - 1] * 0.92 or t_lows[k] < t_lows[k - 1] * 0.985:
-                    ok = False
-                    break
-                if t_lows[k] <= t_lows[k - 1]:
-                    strict_no_cut = False
-            if not ok or float(np.min(ls[pairs[-1][1] :])) < t_lows[-1] * 0.985:
-                continue
-
-            last_ph = float(hs[pairs[-1][0]])
-            pivot = last_ph if last_ph >= left_hi * 0.91 else left_hi
-            dist_piv = ((cs[-1] - pivot) / pivot) * 100.0
-            # Pre-breakout scan: the daily close must still be BELOW the pivot (anything at/above it is excluded).
-            if not (-12.0 <= dist_piv < 0.0):
-                continue
-
-            today_vr = vs[-1] / v50s[-1] if v50s[-1] > 0 else 1.0
-            is_bo = dist_piv >= -0.4 and today_vr >= 1.30 and cs[-1] > float(base_df["Open"].iloc[-1])
-            # Closed above the pivot on any earlier day since the last peak? Already broke out -> not pre-breakout.
-            lp = pairs[-1][0]
-            if lp + 1 < len(cs) - 1 and float(np.max(cs[lp + 1 : -1])) > pivot * 1.002:
-                continue
-            d_end = L - 1 if (is_bo and L >= 6) else L
-            d_start = max(pairs[-1][0], d_end - 7) if d_end > max(pairs[-1][0], d_end - 7) else max(0, d_end - 4)
-            d_v50 = float(np.mean(v50s[d_start:d_end]))
-            if d_v50 <= 0:
-                continue
-            dry_r = float(np.median(vs[d_start:d_end])) / d_v50
-            if dry_r > 0.95 or m_vols[-1] > m_vols[0] * 1.08:
-                continue
-
-            status = "PIVOT_READY" if dist_piv >= -VCP_READY_MAX_BELOW_PCT else "FORMING"
-            is_tb = (
-                c_now > s50 and above_low >= 30.0 and prior_gain >= 30.0
-                and strict_no_cut and depths[-1] <= 8.5 and dry_r <= 0.78 and durs[-1] <= durs[0]
-            )
-            qual = (len(pairs) * 14) + (6 if durs[-1] < durs[0] else 0) + (10 if is_tb else 0) - depths[-1] - dry_r * 18
-            if best is None or qual > best["_q"]:
-                best = {
-                    "_q": qual, "symbol": symbol, "name": name, "status": status, "textbook": bool(is_tb),
-                    "ltp": round(c_now, 2), "day_chg_pct": latest_day_change(df),
-                    "pivot": round(pivot, 2), "dist_pivot_pct": round(dist_piv, 2),
-                    "base_weeks": round(L / 5.0, 1), "base_days": int(L), "base_start": dates[0],
-                    "t_count": len(pairs), "final_depth": round(depths[-1], 1),
-                    "contractions": [
-                        {"p_date": dates[p], "t_date": dates[t], "p_price": round(float(hs[p]), 2),
-                         "t_price": round(float(ls[t]), 2), "depth": round(depths[ic], 1), "days": int(durs[ic])}
-                        for ic, (p, t) in enumerate(pairs)
-                    ],
-                    "vol_dry_ratio": round(dry_r, 2), "today_vol_ratio": round(today_vr, 2),
-                    "prior_uptrend_pct": round(prior_gain, 1), "from_52w_high_pct": round(from_high, 1),
-                    "above_52w_low_pct": round(above_low, 1), "sma200_up_months": int(sma200_up_m),
-                    "avg_turnover_cr": round(avg_turn, 2),
-                    "sma50": tail_sma(sma50), "sma150": tail_sma(sma150), "sma200": tail_sma(sma200),
-                }
-            break
+        durs = [t - p for p, t in pairs]
+        dates = [d.strftime("%Y-%m-%d") for d in df.index]
+        is_tb = len(pairs) >= 3 and depths[-1] <= 8.0 and dry_r <= 0.75
+        qual = (len(touches), L)                      # more touches first, then the longer base
+        if best is None or qual > best["_q"]:
+            best = {
+                "_q": qual, "symbol": symbol, "name": name, "textbook": bool(is_tb),
+                "status": "PIVOT_READY" if dist_piv >= -VCP_READY_MAX_BELOW_PCT else "FORMING",
+                "ltp": round(c_now, 2), "day_chg_pct": latest_day_change(df),
+                "pivot": round(pivot, 2), "dist_pivot_pct": round(float(dist_piv), 2),
+                "base_weeks": round(L / 5.0, 1), "base_days": int(L), "base_start": dates[start],
+                "touch_dates": [dates[i] for i in touches],
+                "t_count": len(pairs), "final_depth": round(float(depths[-1]), 1),
+                "contractions": [
+                    {"p_date": dates[p], "t_date": dates[t], "p_price": round(float(hs_all[p]), 2),
+                     "t_price": round(float(ls_all[t]), 2), "depth": round(float(depths[k]), 1), "days": int(durs[k])}
+                    for k, (p, t) in enumerate(pairs)
+                ],
+                "vol_dry_ratio": round(dry_r, 2), "today_vol_ratio": round(float(today_vr), 2),
+                "prior_uptrend_pct": round(float(prior_gain), 1), "from_52w_high_pct": round(from_high, 1),
+                "above_52w_low_pct": round(above_low, 1), "sma200_up_months": int(sma200_up_m),
+                "avg_turnover_cr": round(avg_turn, 2),
+                "sma50": tail_sma(sma50, L + 40), "sma150": tail_sma(sma150, L + 40), "sma200": tail_sma(sma200, L + 40),
+            }
     if best:
         best.pop("_q", None)
     return best
@@ -1167,7 +1172,7 @@ def main():
                         rs_hist_raw[wk][sym] = val
 
                 cname = symbol_map.get(sym, "")
-                hit = False
+                hit, n_bars = False, 0
                 for fn, bucket in (
                     (analyze_volume_footprint, vf_res),
                     (analyze_vcp, vcp_cand),
@@ -1181,8 +1186,10 @@ def main():
                     if m:
                         bucket.append(m)
                         hit = True
+                        if fn is analyze_vcp:
+                            n_bars = m["base_days"] + 40
                 if hit:
-                    bars_map[sym] = build_bars(df_sym)
+                    bars_map[sym] = build_bars(df_sym, n_bars)
             except Exception:
                 continue
         time.sleep(SLEEP_BETWEEN_BATCHES)

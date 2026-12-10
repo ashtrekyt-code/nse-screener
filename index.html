@@ -1066,6 +1066,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
           <button class="seg-btn active" data-status="ALL">All VCP <span class="seg-cnt" id="vcp-all"></span></button>
           <button class="seg-btn" data-status="PIVOT_READY">Pivot Ready <span class="seg-cnt" id="vcp-pr"></span></button>
           <button class="seg-btn" data-status="FORMING">Forming <span class="seg-cnt" id="vcp-fm"></span></button>
+          <button class="seg-btn" data-status="BREAKOUT">VCP Breakout <span class="seg-cnt" id="vcp-bo"></span></button>
           <button class="seg-btn" data-status="TEXTBOOK">Textbook <span class="seg-cnt" id="vcp-tb"></span></button>
           <button class="seg-btn" data-status="SAVED">★ Saved <span class="seg-cnt" id="vcp-saved"></span></button>
         </div>
@@ -1812,8 +1813,18 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
           ctx.lineWidth = mode === "HR" ? 1.5 : 1.15;
           ctx.setLineDash([4, 3]);
           ctx.beginPath();
-          ctx.moveTo(lineStart, rY);
-          ctx.lineTo(W - padRight, rY);
+          if (mode === "VCP" && row.line_start && dateToIdx.has(row.base_start)) {
+            // flat or sloping resistance: from the first touch to the pivot
+            const endDate = row.breakout_date || allBars[allBars.length - 1][0];
+            ctx.rect(padLeft, priceTop, W - padLeft - padRight, priceBottom - priceTop);
+            ctx.clip();
+            ctx.beginPath();
+            ctx.moveTo(xOf(dateToIdx.get(row.base_start)), yOf(row.line_start));
+            ctx.lineTo(dateToIdx.has(endDate) ? xOf(dateToIdx.get(endDate)) : W - padRight, rY);
+          } else {
+            ctx.moveTo(lineStart, rY);
+            ctx.lineTo(W - padRight, rY);
+          }
           ctx.stroke();
           ctx.restore();
 
@@ -1958,8 +1969,9 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
             const nextCon = row.contractions[idxC + 1];
             const endX = nextCon && dateToIdx.has(nextCon.p_date)
               ? xOf(dateToIdx.get(nextCon.p_date))
-              : Math.min(W - padRight - 2, tx + Math.max(10, (tx - px) * 0.7));
-            const endY = nextCon && dateToIdx.has(nextCon.p_date) ? yOf(nextCon.p_price) : yOf(allBars[allBars.length - 1][4]);
+              : xOf(dateToIdx.has(row.breakout_date) ? dateToIdx.get(row.breakout_date) : dateToIdx.get(allBars[allBars.length - 1][0]) ?? tIdx);
+            const endY = nextCon && dateToIdx.has(nextCon.p_date) ? yOf(nextCon.p_price)
+              : yOf(row.breakout_date ? row.pivot : allBars[allBars.length - 1][4]);
 
             ctx.beginPath();
             ctx.moveTo(px, py);
@@ -2290,7 +2302,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       const dSign = row.dist_pivot_pct > 0 ? "+" : "";
       const kpis = `
         <div class="kpi"><div class="kpi-k">Contractions</div><div class="kpi-v">${seqD}</div></div>
-        <div class="kpi"><div class="kpi-k">Swings</div><div class="kpi-v">${seqT}</div></div>
+        <div class="kpi"><div class="kpi-k">Base lengths</div><div class="kpi-v">${seqT}</div></div>
         <div class="kpi"><div class="kpi-k">Vol Dry-Up</div><div class="kpi-v up">${row.vol_dry_ratio}× 50D</div></div>
         <div class="kpi"><div class="kpi-k">Pivot</div><div class="kpi-v">₹${fmtCompact(row.pivot)} <span class="${row.dist_pivot_pct >= 0 ? "up" : ""}">(${dSign}${row.dist_pivot_pct}%)</span></div></div>
       `;
@@ -2748,6 +2760,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       document.getElementById("vcp-all").textContent = vcpB.length;
       document.getElementById("vcp-pr").textContent = vcpB.filter(r => r.status === "PIVOT_READY").length;
       document.getElementById("vcp-fm").textContent = vcpB.filter(r => r.status === "FORMING").length;
+      document.getElementById("vcp-bo").textContent = vcpB.filter(r => r.status === "BREAKOUT").length;
       document.getElementById("vcp-tb").textContent = vcpB.filter(r => r.textbook).length;
       document.getElementById("vcp-saved").textContent = vcpB.filter(r => savedSet.has(r.symbol)).length;
 
@@ -3119,21 +3132,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
           day_chg_pct: 7.42, event_close: bel.bars[145][4], ltp: bel.bars[n - 1][4],
           dist_pct: 2.15, volume: bel.bars[145][5], vol_mult: 6.8, turnover_cr: 1420.5, history_yrs: 21.4, rs_rating: 94
         }],
-        vcp_results: [{
-          symbol: "TRENT", name: "Trent Ltd", sector: "Speciality Retail",
-          status: "PIVOT_READY", textbook: true, rs_rating: 96,
-          ltp: trent.bars[n - 1][4], day_chg_pct: 1.85,
-          pivot: Number((trent.bars[95][2] * 1.01).toFixed(2)), dist_pivot_pct: -1.4,
-          base_weeks: 10.6, base_days: 53, base_start: dates[95], t_count: 3, final_depth: 3.8,
-          contractions: [
-            { p_date: dates[95], t_date: dates[111], p_price: trent.bars[95][2], t_price: trent.bars[111][3], depth: 15.4, days: 16 },
-            { p_date: dates[123], t_date: dates[132], p_price: trent.bars[123][2], t_price: trent.bars[132][3], depth: 7.6, days: 9 },
-            { p_date: dates[140], t_date: dates[146], p_price: trent.bars[140][2], t_price: trent.bars[146][3], depth: 3.8, days: 6 }
-          ],
-          vol_dry_ratio: 0.52, today_vol_ratio: 1.75, prior_uptrend_pct: 64.2,
-          from_52w_high_pct: -2.1, sma200_up_months: 5, avg_turnover_cr: 685.4,
-          sma50: calcSmaArr(trent.bars, 50), sma150: calcSmaArr(trent.bars, 100), sma200: calcSmaArr(trent.bars, 130)
-        }],
+        vcp_results: [],
         htf_results: [{
           symbol: "ZENTEC", name: "Zen Technologies Ltd", sector: "Aerospace & Defense",
           status: "PIVOT_READY", textbook: true, rs_rating: 98,

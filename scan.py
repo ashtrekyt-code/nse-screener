@@ -33,17 +33,22 @@ YEAR_DAYS = 252
 MIN_HISTORY_DAYS = 65
 MIN_TURNOVER_CR = 1.0
 
+# VCP RULES (all must pass)
+#   1. Resistance is a horizontal line OR a sloping trendline
+#   2. At least VCP_MIN_TOUCHES separate touches of that line
+#   3. Every dip forms a HIGHER LOW than the dip before it
+#   4. Every dip is shallower, on less volume
+#   5. Dip lengths follow VCP_MIN_LEG_DAYS, so the shortest possible base is 35 days (7 weeks)
+VCP_MIN_TOUCHES = 3
 VCP_MIN_RS = 70
-VCP_MIN_BASE_DAYS = 15           # 3 weeks
 VCP_MAX_BASE_DAYS = 325          # 65 weeks
-VCP_POWER_PLAY_MIN_DAYS = 10     # only after a 100%+ run in under 8 weeks on heavy volume
 VCP_MAX_BELOW_PIVOT_PCT = 12.0
 VCP_MAX_BASE_DEPTH = 45.0
 VCP_MAX_FINAL_DEPTH = 15.0
 VCP_MAX_DRY_RATIO = 0.85
 VCP_MAX_LEG_VOL_RATIO = 0.85     # last contraction volume vs the first
-VCP_MIN_LEG_DAYS = [20, 10, 5]   # 1st contraction >= 4 weeks, 2nd >= 2, 3rd and later >= 1
-VCP_MAX_SLOPE_PCT = 15.0         # the resistance line may rise or fall this much across the base
+VCP_MIN_LEG_DAYS = [20, 10, 5]   # 1st dip >= 4 weeks, 2nd >= 2, 3rd and later >= 1
+VCP_MAX_SLOPE_PCT = 15.0         # TRENDLINE: the line may slope up or down this much across the base
 VCP_BREAKOUT_LOOKBACK = 5        # sessions
 VCP_BREAKOUT_VOL_MULT = 1.4      # x 50D average volume on the breakout day
 VCP_MAX_EXTENDED_PCT = 8.0       # drop once price runs this far above the line
@@ -371,7 +376,7 @@ def analyze_vcp(symbol: str, name: str, df: pd.DataFrame) -> dict | None:
                     touches.append(i)
                 elif hs_all[i] > hs_all[prev] and len(touches) > 1:
                     touches[-1] = i
-            if not (3 <= len(touches) <= 6):
+            if not (VCP_MIN_TOUCHES <= len(touches) <= 6):
                 return None
 
             # one contraction runs from a touch to the next touch (the last one runs to today)
@@ -387,7 +392,7 @@ def analyze_vcp(symbol: str, name: str, df: pd.DataFrame) -> dict | None:
                 return None
             if not (depths[0] <= VCP_MAX_BASE_DEPTH and depths[-1] <= VCP_MAX_FINAL_DEPTH):
                 return None
-            # each dip shallower, each low higher
+            # each dip shallower, each dip's low HIGHER than the previous one
             if any(y >= x for x, y in zip(depths, depths[1:])) or any(y <= x for x, y in zip(t_lows, t_lows[1:])):
                 return None
             # volume must shrink from one contraction to the next

@@ -3741,20 +3741,42 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       if (m) openFund(decodeURIComponent(m[1]));
     }
 
+    let revision = '', lastSnapshot, busy = false, offline = false;
+    const freshness = document.createElement('div');
+    document.getElementById('meta').after(freshness);
+    freshness.style.cssText = 'font-size:12px;line-height:1.5';
+    function showAge() {
+      const now = new Date(Date.now()+19800000), minutes = now.getUTCHours()*60+now.getUTCMinutes();
+      const session = now.getUTCDay()%6 !== 0 && minutes >= 575 && minutes <= 975;
+      const d = lastSnapshot || {}, age = Math.floor((Date.now()-Date.parse(d.bar_end))/60000);
+      const stale = session && (!(age <= 30) || !d.intraday);
+      freshness.style.color = stale || offline ? '#e08a28' : 'inherit';
+      freshness.textContent = (offline ? 'Refresh failed · retrying · ' : '') + (stale ? 'Stale / awaiting intraday prices · ' : '') +
+        (d.bar_end ? (d.intraday ? 'Delayed · ' : 'Daily · ') + 'Bar end ' + d.bar_end.slice(0,16).replace('T',' ') + ' IST' + (d.intraday ? ' · '+age+' min ago' : '') + ' · '+d.coverage+' symbols at latest bar' : 'Price time unavailable');
+    }
     async function init() {
+      if (busy) return;
+      busy = true;
       try {
-        const res = await fetch("./data.json?t=" + Date.now());
+        if (revision) {
+          const check = await fetch('./scan-status.json',{cache:'no-store'});
+          if (check.ok && (await check.json()).revision === revision) { offline=false; return; }
+        }
+        const res = await fetch('./data.json',{cache:'no-store'});
         if (!res.ok) throw new Error("No data.json");
         const data = await res.json();
-        applyPayload(data);
+        if (!lastSnapshot || data.revision !== lastSnapshot.revision || data.updated_at !== lastSnapshot.updated_at) applyPayload(data);
+        lastSnapshot = data; revision = data.revision || ''; offline = false;
       } catch (_) {
-        document.getElementById("meta").textContent = "Preview Mode";
+        offline = true;
+        if (lastSnapshot) return;
+        document.getElementById('meta').textContent = 'Waiting for scan';
         render(true);
-      }
-      fundFromHash();
+      } finally { busy = false; showAge(); }
     }
-
-    init();
+    init().then(fundFromHash);
+    setInterval(() => { if (!document.hidden) init(); }, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) init(); });
   </script>
 </body>
 </html>

@@ -1395,6 +1395,13 @@ def main():
                 columns += [h > h.shift().rolling(n).max(), l < l.shift().rolling(n).min()]
             change = c.pct_change(20)
             columns += [change >= .25, change <= -.25, c > c.rolling(50).mean(), c.rolling(50).mean().notna()]
+            daily = c.pct_change().round(8)
+            for threshold in (.04, .045):
+                columns += [daily >= threshold, daily <= -threshold]
+            for exponential in (False, True):
+                for window in (10,20,50,200):
+                    avg = c.ewm(span=window,adjust=False,min_periods=window).mean() if exponential else c.rolling(window).mean()
+                    columns += [c > avg, c < avg, avg.notna()]
             a = pd.concat(columns,axis=1,ignore_index=True).tail(1250).astype('int8')
             groups[int(i>=1000)].append(a)
             stocks.append([sym, sym_to_sec.get(sym) or 'Other', rs_ratings.get(sym), int(sum(int(x)<<j for j,x in enumerate(a.iloc[-1,1:9]))), round(100*(1-float(c.iloc[-1])/float(h.tail(252).max())),2) if len(f)>=252 else None, [round(float(x),4) for x in c.tail(253)]])
@@ -1406,14 +1413,17 @@ def main():
             rows = frame[frame[0]>=max(1,len(members[:1000])//30)].tail(1250)
             return [[d.date().isoformat(), *map(int,vals)] for d,vals in zip(rows.index,rows.to_numpy())]
         tickers = []
+        nifty_changes = {}
         for name, ticker in [('Nifty 50','^NSEI'),('Midcap','NIFTY_MIDCAP_100.NS'),('Smallcap','NIFTY_SMLCAP_100.NS'),('India VIX','^INDIAVIX')]:
             try:
-                prices = yf.Ticker(ticker).history(period='1y',timeout=8).Close.dropna()
+                prices = yf.Ticker(ticker).history(period='10y' if ticker=='^NSEI' else '1y',timeout=8).Close.dropna()
+                if ticker=='^NSEI':
+                    nifty_changes = {d.date().isoformat():round(float(v)*100,2) for d,v in prices.pct_change().dropna().tail(1260).items() if d.date().isoformat()<=date and not (live and d.date().isoformat()==date)}
                 if prices.index[-1].date().isoformat()==date and len(prices)>1:
                     tickers.append([name,round(float(prices.iloc[-1]),2),round(float(prices.pct_change().iloc[-1])*100,2)])
             except Exception:
                 pass
-        return dict(stocks=stocks, liquid=history(first), full=history(first.add(rest,fill_value=0) if len(rest) else first), indices=tickers)
+        return dict(nifty_changes=nifty_changes, stocks=stocks, liquid=history(first), full=history(first.add(rest,fill_value=0) if len(rest) else first), indices=tickers)
     try:
         breadth = breadth_snapshot()
     except Exception as exc:

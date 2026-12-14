@@ -1178,6 +1178,7 @@ def main():
     cutoff = pd.Timestamp(now - timedelta(minutes=15)).floor('5min')
     today = cutoff.tz_localize(None).normalize()
     ends = Counter()
+    shakes = []
     if live and (now.weekday() >= 5 or not 575 <= now.hour * 60 + now.minute <= 950):
         print('Outside delayed session, skipping late trigger')
         return
@@ -1261,6 +1262,20 @@ def main():
 
                 cname = symbol_map.get(sym, "")
                 hit, n_bars = False, 0
+                series = df_sym['Close']
+                low = float(df_sym.Low.iloc[-1])
+                levels = {}
+                for span in (10, 21, 50, 150):
+                    if len(series) <= span:
+                        continue
+                    ma = series.rolling(span).mean() if span == 150 else series.ewm(span=span, adjust=False, min_periods=span).mean()
+                    level = float(ma.iloc[-1])
+                    if closes[-2] > ma.iloc[-2] and low < level < closes[-1]:
+                        levels[str(span)] = dict(level=level, dip=100*(1-low/level), reclaim=100*(closes[-1]/level-1),
+                            line=[round(float(x),4) if pd.notna(x) else None for x in ma.tail(CHART_DAYS)])
+                if levels:
+                    hit = True
+                    shakes.append(dict(symbol=sym, name=cname, ltp=float(closes[-1]), low=low, levels=levels, day=end.isoformat()[:10]))
                 for fn, bucket in (
                     (analyze_volume_footprint, vf_res),
                     (analyze_vcp, vcp_cand),
@@ -1340,7 +1355,8 @@ def main():
             sym_setups.setdefault(r["symbol"], []).append(lbl)
 
     sec_res = compute_sector_rankings(sector_map, stock_stats, rs_ratings, rs_hist_raw, sym_setups, symbol_map)
-    active = {r["symbol"] for grp in (vf_res, vcp_res, htf_res, ep_res, hr_res, tr_res, bp_res) for r in grp}
+    shakes = enrich([r for r in shakes if r["symbol"] in bars_map and r["day"] == max(ends).date().isoformat()])
+    active = {r["symbol"] for grp in (shakes, vf_res, vcp_res, htf_res, ep_res, hr_res, tr_res, bp_res) for r in grp}
     bars_map = {k: v for k, v in bars_map.items() if k in active}
 
     ist = timezone(timedelta(hours=5, minutes=30))
@@ -1349,7 +1365,16 @@ def main():
     latest = max(ends)
     if '--strict' in sys.argv and (latest.date() < now.date() or ends[latest] < len(symbols)*0.6):
         sys.exit(3)
+    from pathlib import Path
+    caps = {}
+    for sym in active:
+        try:
+            record = json.loads((Path('fund') / (sym + '.json')).read_text(encoding='utf-8'))
+            caps[sym] = next((v for k,v in record.get('ratios_top', []) if 'market cap' in k.lower()), None)
+        except (OSError, ValueError, TypeError):
+            continue
     payload = {
+        'market_caps': caps, 'shake_results': shakes,
         'revision': datetime.now(ist).isoformat(),
         'bar_end': latest.isoformat(), 'coverage': ends[latest], 'intraday': live,
         "updated_at": datetime.now(ist).strftime("%d %b %Y, %I:%M %p IST"),

@@ -1202,7 +1202,7 @@ def main():
         yfts = [f"{s}.NS" for s in batch]
         print(f"Batch {i // BATCH_SIZE + 1}/{total_b} ({len(batch)} stocks)...")
         try:
-            data = yf.download(yfts, period="max", interval="1d", group_by="ticker", auto_adjust=True, threads=True, progress=False)
+            data = yf.download(yfts, start="1980-01-01", end=(now.date()+timedelta(days=1)).isoformat(), interval="1d", group_by="ticker", auto_adjust=True, threads=True, progress=False)
         except Exception as exc:
             print(f"Batch failed: {exc}")
             time.sleep(SLEEP_BETWEEN_BATCHES * 2)
@@ -1357,14 +1357,19 @@ def main():
             sym_setups.setdefault(r["symbol"], []).append(lbl)
 
     sec_res = compute_sector_rankings(sector_map, stock_stats, rs_ratings, rs_hist_raw, sym_setups, symbol_map)
-    shakes = enrich([r for r in shakes if r["symbol"] in bars_map and r["day"] == max(ends).date().isoformat()])
+    qualifying = [d for d,n in ends.items() if n >= len(symbols)*0.6]
+    if not qualifying:
+        raise RuntimeError('No session has sufficient coverage')
+    latest = max(qualifying)
+    print('Session coverage:',ends.most_common(4))
+    shakes = enrich([r for r in shakes if r["symbol"] in bars_map and r["day"] == latest.date().isoformat()])
     active = {r["symbol"] for grp in (shakes, vf_res, vcp_res, htf_res, ep_res, hr_res, tr_res, bp_res) for r in grp}
     bars_map = {k: v for k, v in bars_map.items() if k in active}
 
     ist = timezone(timedelta(hours=5, minutes=30))
     if not ends or sum(ends.values()) < len(symbols) * 0.6 or len(rs_scores) < len(symbols) * 0.5:
         raise RuntimeError('Insufficient market coverage, keeping last published scan')
-    latest = max(ends)
+
     if '--strict' in sys.argv and (latest.date() < now.date() or ends[latest] < len(symbols)*0.6):
         sys.exit(3)
     from pathlib import Path
@@ -1376,8 +1381,10 @@ def main():
         except (OSError, ValueError, TypeError):
             continue
     def breadth_snapshot():
-        date = max(ends).date().isoformat()
+        date = latest.date().isoformat()
         members = sorted((sym for sym, (turn, frame) in breadth_frames.items() if frame.index[-1].date().isoformat() == date and len(frame)>=2), key=lambda sym: -breadth_frames[sym][0])
+        if len(members)<len(symbols)*0.6:
+            raise RuntimeError('Insufficient breadth coverage')
         groups = [[], []]
         stocks = []
         for i, sym in enumerate(members):
@@ -1411,7 +1418,7 @@ def main():
         breadth = breadth_snapshot()
     except Exception as exc:
         print('Breadth failed:', repr(exc))
-        breadth = None
+        raise
     payload = {
         'breadth': breadth,
         'market_caps': caps, 'shake_results': shakes,

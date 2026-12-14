@@ -1179,6 +1179,7 @@ def main():
     today = cutoff.tz_localize(None).normalize()
     ends = Counter()
     shakes = []
+    breadth_frames = {}
     if live and (now.weekday() >= 5 or not 575 <= now.hour * 60 + now.minute <= 950):
         print('Outside delayed session, skipping late trigger')
         return
@@ -1246,6 +1247,7 @@ def main():
                 else:
                     end = df_sym.index[-1].normalize().tz_localize('Asia/Kolkata') + pd.Timedelta(hours=15, minutes=30)
                 ends[end] += 1
+                breadth_frames[sym] = (float((df_sym.Close.tail(20)*df_sym.Volume.tail(20)).mean()), df_sym[['High','Low','Close']].tail(1520).copy())
                 rs_raw = compute_rs_raw_arr(df_sym["Close"].to_numpy(dtype=float))
                 if rs_raw is not None:
                     rs_scores[sym] = rs_raw
@@ -1373,7 +1375,45 @@ def main():
             caps[sym] = next((v for k,v in record.get('ratios_top', []) if 'market cap' in k.lower()), None)
         except (OSError, ValueError, TypeError):
             continue
+    def breadth_snapshot():
+        date = max(ends).date().isoformat()
+        members = sorted((sym for sym, (turn, frame) in breadth_frames.items() if frame.index[-1].date().isoformat() == date and len(frame)>=2), key=lambda sym: -breadth_frames[sym][0])
+        groups = [[], []]
+        stocks = []
+        for i, sym in enumerate(members):
+            turn, f = breadth_frames[sym]
+            c,h,l = f.Close,f.High,f.Low
+            columns = [c.notna()]
+            for n in (20,60,120,252):
+                columns += [h > h.shift().rolling(n).max(), l < l.shift().rolling(n).min()]
+            change = c.pct_change(20)
+            columns += [change >= .25, change <= -.25, c > c.rolling(50).mean(), c.rolling(50).mean().notna()]
+            a = pd.concat(columns,axis=1,ignore_index=True).tail(1250).astype('int8')
+            groups[int(i>=1000)].append(a)
+            stocks.append([sym, sym_to_sec.get(sym) or 'Other', rs_ratings.get(sym), int(sum(int(x)<<j for j,x in enumerate(a.iloc[-1,1:9]))), round(100*(1-float(c.iloc[-1])/float(h.tail(252).max())),2) if len(f)>=252 else None, [round(float(x),4) for x in c.tail(253)]])
+        def totals(parts):
+            if not parts: return pd.DataFrame()
+            return pd.concat(parts).groupby(level=0).sum()
+        first = totals(groups[0]); rest = totals(groups[1])
+        def history(frame):
+            rows = frame[frame[0]>=max(1,len(members[:1000])//30)].tail(1250)
+            return [[d.date().isoformat(), *map(int,vals)] for d,vals in zip(rows.index,rows.to_numpy())]
+        tickers = []
+        for name, ticker in [('Nifty 50','^NSEI'),('Midcap','NIFTY_MIDCAP_100.NS'),('Smallcap','NIFTY_SMLCAP_100.NS'),('India VIX','^INDIAVIX')]:
+            try:
+                prices = yf.Ticker(ticker).history(period='1y',timeout=8).Close.dropna()
+                if prices.index[-1].date().isoformat()==date and len(prices)>1:
+                    tickers.append([name,round(float(prices.iloc[-1]),2),round(float(prices.pct_change().iloc[-1])*100,2)])
+            except Exception:
+                pass
+        return dict(stocks=stocks, liquid=history(first), full=history(first.add(rest,fill_value=0) if len(rest) else first), indices=tickers)
+    try:
+        breadth = breadth_snapshot()
+    except Exception as exc:
+        print('Breadth failed:', repr(exc))
+        breadth = None
     payload = {
+        'breadth': breadth,
         'market_caps': caps, 'shake_results': shakes,
         'revision': datetime.now(ist).isoformat(),
         'bar_end': latest.isoformat(), 'coverage': ends[latest], 'intraday': live,

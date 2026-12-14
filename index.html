@@ -1068,7 +1068,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
           <option value="vol_mult">Sort: Vol Surge</option>
           <option value="turnover">Sort: Turnover</option>
           <option value="dist">Sort: Follow-Through</option>
-        </select>
+        <option value="capDown">Market cap ↓ Largest first</option><option value="capUp">Market cap ↑ Smallest first</option></select>
       </div>
 
       <!-- 2. VCP Filter Bar -->
@@ -1108,7 +1108,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
           <option value="pivot">Sort: Closest to Pivot</option>
           <option value="tight">Sort: Tightest Final T</option>
           <option value="dry">Sort: Driest Volume</option>
-        </select>
+        <option value="capDown">Market cap ↓ Largest first</option><option value="capUp">Market cap ↑ Smallest first</option></select>
       </div>
 
       <!-- 3. High Tight Flag Filter Bar -->
@@ -1137,7 +1137,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
           <option value="status">Sort: Stage & Pole</option>
           <option value="rs">Sort: RS Rating</option>
           <option value="tight">Sort: Shallowest Flag</option>
-        </select>
+        <option value="capDown">Market cap ↓ Largest first</option><option value="capUp">Market cap ↑ Smallest first</option></select>
       </div>
 
       <!-- 4. Episodic Pivot Filter Bar -->
@@ -1171,7 +1171,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
           <option value="vol">Sort: Highest Vol Surge</option>
           <option value="gain">Sort: Biggest EP Gain</option>
           <option value="rs">Sort: RS Rating</option>
-        </select>
+        <option value="capDown">Market cap ↓ Largest first</option><option value="capUp">Market cap ↑ Smallest first</option></select>
       </div>
 
       <!-- Burst Power Filter Bar -->
@@ -1212,7 +1212,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
           <option value="recent">Sort: Most Recent Burst</option>
           <option value="rs">Sort: RS Rating</option>
           <option value="turn">Sort: Turnover</option>
-        </select>
+        <option value="capDown">Market cap ↓ Largest first</option><option value="capUp">Market cap ↑ Smallest first</option></select>
       </div>
 
       <!-- 5. Horizontal Resistance Filter Bar -->
@@ -1241,7 +1241,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
           <option value="prox">Sort: Closest to Wall</option>
           <option value="rs">Sort: RS Rating</option>
           <option value="span">Sort: Longest Base Wall</option>
-        </select>
+        <option value="capDown">Market cap ↓ Largest first</option><option value="capUp">Market cap ↑ Smallest first</option></select>
       </div>
 
       <!-- 6. Tight Range Filter Bar -->
@@ -1278,7 +1278,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
           <option value="spread">Sort: Tightest Close %</option>
           <option value="box">Sort: Tightest Box %</option>
           <option value="high52">Sort: Closest to 52W High</option>
-        </select>
+        <option value="capDown">Market cap ↓ Largest first</option><option value="capUp">Market cap ↑ Smallest first</option></select>
       </div>
 
       <!-- 7. Top Sectors Filter Bar -->
@@ -2837,7 +2837,27 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       return buildSectorCard(row);
     }
 
+    const capValues=new Map();
+    let sortRevision=0;
+    async function loadCaps(symbols,rev,grid) {
+      let done=0;
+      const show=()=>{grid.textContent='Loading market caps · '+done+' / '+symbols.length;};
+      show();
+      let next=0;
+      async function worker(){
+        while(next<symbols.length && rev===sortRevision){
+          const symbol=symbols[next++], report=await chartReport(symbol,true);
+          const raw=report?.ratios_top?.find(([k])=>/market cap/i.test(k))?.[1];
+          const value=fNum(raw);
+          capValues.set(symbol,value>0?value:null);
+          done++; if(rev===sortRevision && done%5===0) show();
+        }
+      }
+      await Promise.all(Array.from({length:6},worker));
+      if(rev===sortRevision) render(false);
+    }
     function render(resetPage = true) {
+      const rev=++sortRevision;
       if (activeMode === "FUND") return;
       if (resetPage) visibleCount = PAGE_SIZE;
       updateCounts();
@@ -2949,6 +2969,16 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
         else filteredRows = list;
       }
 
+      const order=document.getElementById(activeMode.toLowerCase()+'SortFilter')?.value;
+      if(order==='capUp'||order==='capDown'){
+        const pending=[...new Set(filteredRows.map(r=>r.symbol))].filter(s=>!capValues.has(s));
+        if(pending.length){loadCaps(pending,rev,grid); return;}
+        filteredRows.sort((a,b)=>{
+          const x=capValues.get(a.symbol),y=capValues.get(b.symbol);
+          if(x==null || y==null) return Number(x==null)-Number(y==null);
+          return (order==='capUp'?x-y:y-x)||a.symbol.localeCompare(b.symbol);
+        });
+      }
       updateCopyBtnLabel();
 
       grid.innerHTML = "";
@@ -3036,6 +3066,10 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
     });
 
     function applyPayload(data) {
+      capValues.clear();
+      for(const [symbol,raw] of Object.entries(data.market_caps||{})){
+        const n=fNum(raw);capValues.set(symbol,n>0?n:null);
+      }
       dataLoaded = true;
       barsMap = data.bars_map || {};
       vfRows = data.results || [];
@@ -3634,8 +3668,9 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       const pe=stockPe(d), q=d.quarters, p=d.pnl;
       const cap=(d.ratios_top||[]).find(a=>/market cap/i.test(a[0]))?.[1];
       const eps=p?.rows?.find(a=>/^EPS/i.test(a[0]));
-      const years=(p?.cols||[]).map((c,i)=>[Date.parse('01 '+c),fNum(eps?.[i+1])]).filter(a=>Number.isFinite(a[0])).slice(-4);
+      const years=(p?.cols||[]).map((c,i)=>[/^[A-Za-z]{3} \d{4}$/.test(c)?Date.parse('01 '+c):NaN,fNum(eps?.[i+1])]).filter(a=>Number.isFinite(a[0])).slice(-4);
       let peg='—';
+      const reason=!pe?'No positive P/E in company record':years.length<4||years[0][1]==null||years[3][1]==null?'Insufficient annual EPS history':years[0][1]<=0?'Starting EPS was zero or negative':years[3][1]<=years[0][1]?'No positive EPS growth over three years':'Annual reports do not span three years';
       if (pe && years.length===4 && years[0][1]>0 && years[3][1]>years[0][1] && Math.abs((years[3][0]-years[0][0])/86400000-1095)<3) {
         peg=(pe/(100*(Math.cbrt(years[3][1]/years[0][1])-1))).toFixed(2);
       }
@@ -3646,17 +3681,17 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
         if (vals.slice(1).every((v,i)=>v<vals[i])) return '↘ Declining';
         return 'Mixed';
       }
-      return [cap||'—',peg,pe?pe.toFixed(1):'—',trend(/^(sales|revenue|income|interest earned)( |$)/i),trend(/^net profit/i)];
+      return [cap||'—',peg,pe?pe.toFixed(1):'—',trend(/^(sales|revenue|income|interest earned)( |$)/i),trend(/^net profit/i),reason];
     }
     async function paintFinancials(box) {
       const s=box.dataset.company, d=await chartReport(s,true);
       if (!box.isConnected) return;
       if (!d || d.missing) { box.textContent='Fundamentals unavailable'; return; }
-      const [cap,peg,pe,sales,profit]=chartMetrics(d);
+      const [cap,peg,pe,sales,profit,reason]=chartMetrics(d);
       const sec=secRows.find(a=>a.all_symbols?.includes(s));
       const metric=(key,value,tip)=>'<div title="'+fEsc(tip)+'"><span class="kpi-k">'+key+'</span><b class="'+(value.startsWith('↗')?'up':value.startsWith('↘')?'down':'')+'">'+fEsc(value)+'</b></div>';
       const period=d.quarters?.cols?.slice(-4)||[], tip='Quarter by quarter, '+period.join(' → ');
-      box.innerHTML=metric('Market cap',String(cap),'Company snapshot · '+(d.updated||'date unknown'))+metric('PEG · 3Y',peg,'P/E divided by positive 3-year annualized EPS growth (%)')+metric('P/E / Industry',pe+' / …','Median positive peer P/E, excluding this company')+metric('Sales · 4Q',sales,tip)+metric('Net profit · 4Q',profit,tip);
+      box.innerHTML=metric('Market cap',String(cap),'Company snapshot · '+(d.updated||'date unknown'))+metric('PEG · 3Y',peg,peg==='—'?reason:'P/E divided by positive 3-year annualized EPS growth (%)')+metric('P/E / Industry',pe+' / …',pe==='—'?'Company record has no positive P/E. Industry requires three profitable peers.':'Median positive peer P/E, excluding this company')+metric('Sales · 4Q',sales,tip)+metric('Net profit · 4Q',profit,tip);
       const target=box.querySelectorAll('b')[2];
       let industry='—';
       try {

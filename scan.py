@@ -1170,6 +1170,17 @@ def compute_sector_rankings(
 
 # ---------------- MAIN PIPELINE ----------------
 def main():
+    import sys
+    from collections import Counter
+    ist = timezone(timedelta(hours=5, minutes=30))
+    now = datetime.now(ist)
+    live = '--intraday' in sys.argv
+    cutoff = pd.Timestamp(now - timedelta(minutes=15)).floor('5min')
+    today = cutoff.tz_localize(None).normalize()
+    ends = Counter()
+    if live and (now.weekday() >= 5 or not 575 <= now.hour * 60 + now.minute <= 950):
+        print('Outside delayed session, skipping late trigger')
+        return
     symbol_map = fetch_nse_symbols()
     for _members in CUSTOM_SECTORS.values():
         for _sym, _nm in _members.items():
@@ -1197,6 +1208,14 @@ def main():
         if data.empty:
             continue
 
+        if live:
+            ticks = yf.download(yfts, period='1d', interval='5m', group_by='ticker',
+                                auto_adjust=True, ignore_tz=False, threads=True, progress=False)
+            if ticks.empty:
+                continue
+            ticks.index = ticks.index.tz_convert('Asia/Kolkata')
+            ticks = ticks[(ticks.index >= cutoff.normalize() + pd.Timedelta(hours=9, minutes=15)) &
+                          (ticks.index + pd.Timedelta(minutes=5) <= cutoff)].between_time('09:15','15:25')
         multi = isinstance(data.columns, pd.MultiIndex)
         lvl0 = set(data.columns.get_level_values(0)) if multi else set()
         for sym, yft in zip(batch, yfts):
@@ -1211,6 +1230,21 @@ def main():
                 if getattr(df_sym.index, "tz", None) is not None:
                     df_sym.index = df_sym.index.tz_localize(None)
 
+                if live:
+                    cols = ['Open', 'High', 'Low', 'Close', 'Volume']
+                    if isinstance(ticks.columns, pd.MultiIndex) and yft not in ticks.columns.get_level_values(0):
+                        continue
+                    bars = (ticks[yft] if isinstance(ticks.columns, pd.MultiIndex) else ticks)[cols].dropna().sort_index()
+                    if bars.empty or bars.Volume.sum() <= 0:
+                        continue
+                    end = bars.index[-1] + pd.Timedelta(minutes=5)
+                    if end != min(cutoff, cutoff.normalize() + pd.Timedelta(hours=15, minutes=30)):
+                        continue
+                    df_sym = df_sym.loc[df_sym.index < today].copy()
+                    df_sym.loc[today, cols] = [bars.Open.iloc[0], bars.High.max(), bars.Low.min(), bars.Close.iloc[-1], bars.Volume.sum()]
+                else:
+                    end = df_sym.index[-1].normalize().tz_localize('Asia/Kolkata') + pd.Timedelta(hours=15, minutes=30)
+                ends[end] += 1
                 rs_raw = compute_rs_raw_arr(df_sym["Close"].to_numpy(dtype=float))
                 if rs_raw is not None:
                     rs_scores[sym] = rs_raw
@@ -1310,9 +1344,16 @@ def main():
     bars_map = {k: v for k, v in bars_map.items() if k in active}
 
     ist = timezone(timedelta(hours=5, minutes=30))
+    if not ends or sum(ends.values()) < len(symbols) * 0.6 or len(rs_scores) < len(symbols) * 0.5:
+        raise RuntimeError('Insufficient market coverage, keeping last published scan')
+    latest = max(ends)
+    if '--strict' in sys.argv and (latest.date() < now.date() or ends[latest] < len(symbols)*0.6):
+        sys.exit(3)
     payload = {
+        'revision': datetime.now(ist).isoformat(),
+        'bar_end': latest.isoformat(), 'coverage': ends[latest], 'intraday': live,
         "updated_at": datetime.now(ist).strftime("%d %b %Y, %I:%M %p IST"),
-        "scanned_count": len(symbols),
+        "scanned_count": sum(ends.values()), "universe_count": len(symbols),
         "rs_universe_count": len(rs_scores),
         "match_count": len(vf_res),
         "vcp_count": len(vcp_res),
@@ -1337,6 +1378,8 @@ def main():
 
     with open("data.json", "w", encoding="utf-8") as f:
         json.dump(payload, f, separators=(",", ":"))
+    with open('scan-status.json', 'w', encoding='utf-8') as status:
+        json.dump({k: payload[k] for k in ('revision', 'bar_end', 'coverage', 'intraday')}, status)
     print(f"Done. VF:{len(vf_res)} VCP:{len(vcp_res)} HTF:{len(htf_res)} EP:{len(ep_res)} HR:{len(hr_res)} TR:{len(tr_res)} BP:{len(bp_res)} SEC:{len(sec_res)}")
 
 

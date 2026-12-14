@@ -2,8 +2,12 @@ name: NSE scan
 
 on:
   schedule:
-    - cron: "30 15 * * 1-5"   # 21:00 IST, after Yahoo has the day's candle
-    - cron: "30 1 * * 2-6"    # 07:00 IST backstop (no commit if nothing changed)
+    # UTC. Delayed snapshots 09:36–15:36 IST, weekdays.
+    - cron: '6,21,36,51 4-9 * * 1-5'
+    - cron: '6 10 * * 1-5'
+    # 16:15, 17:15, 19:15, 21:15 IST and next morning 06:15.
+    - cron: '45 10,11,13,15 * * 1-5'
+    - cron: '45 0 * * 2-6'
   workflow_dispatch:
 
 permissions:
@@ -27,18 +31,22 @@ jobs:
 
       - run: pip install -r requirements.txt
 
-      - name: Scan (waits and retries while Yahoo's latest candle lags)
+      - name: Scan delayed session or closing data
+        env:
+          TRIGGER: ${{ github.event.schedule }}
         run: |
-          for i in 1 2 3; do
-            python scan.py --strict && exit 0
-            code=$?
-            if [ "$code" -ne 3 ]; then exit "$code"; fi
-            echo "Latest candle not published yet (attempt $i). Waiting 20 min..."
-            sleep 1200
-          done
-          python scan.py   # final attempt without --strict (covers market holidays)
+          python -m py_compile scan.py
+          minutes=$((10#$(date -u +%H)*60 + 10#$(date -u +%M)))
+          if [[ "$TRIGGER" == 6* || ( -z "$TRIGGER" && $minutes -ge 245 && $minutes -le 620 ) ]]; then
+            python scan.py --intraday
+          elif [[ "$TRIGGER" == '45 10,11,13,15 * * 1-5' && $minutes -lt 945 ]]; then
+            python scan.py --strict || { code=$?; if [ "$code" -eq 3 ]; then echo 'Awaiting closing prices; next schedule will retry'; else exit "$code"; fi; }
+          else
+            python scan.py
+          fi
 
       - name: Fundamentals (Screener.in, up to 700 companies per run)
+        if: github.event.schedule == '45 0 * * 2-6'
         continue-on-error: true   # if Screener fails, the scan results still get saved
         run: python fundamentals.py
 
@@ -47,6 +55,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data.json
+          if [ -f scan-status.json ]; then git add scan-status.json; fi
           if [ -f sectors.json ]; then git add sectors.json; fi
           if [ -d fund ]; then git add fund; fi
           if git diff --staged --quiet; then

@@ -463,6 +463,10 @@
     }
 
     /* Chart Zone */
+    .company-metrics{display:flex;flex-wrap:wrap;gap:8px 14px;margin:9px 16px 5px;font-size:12px;color:var(--muted);min-height:34px}
+    .company-metrics>div{flex:1 0 auto;white-space:nowrap}
+    .company-metrics b{display:block;font-size:12px;font-variant-numeric:tabular-nums;margin-top:2px}
+    .company-metrics b:not(.up):not(.down){color:var(--text)}
     .chart-zone { padding: 8px 12px 6px; display: flex; flex-direction: column; gap: 4px; }
     .tape-readout {
       display: flex;
@@ -2263,6 +2267,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
           </div>
         </div>
         <div class="kpi-strip">${kpisHtml}</div>
+        <div class="company-metrics">Loading fundamentals…</div>
         <div class="chart-zone">
           <div class="tape-readout"></div>
           <div class="chart-canvas-wrap"></div>
@@ -2278,6 +2283,9 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
         </div>
       `;
 
+      const financialBox=card.querySelector('.company-metrics');
+      financialBox.dataset.company=row.symbol;
+      financialObserver.observe(financialBox);
       wireSaveBtn(card.querySelector(".save-btn"), row.symbol);
       if (mode !== "TR") {
         attachChart(card.querySelector(".chart-canvas-wrap"), card.querySelector(".tape-readout"), row, mode);
@@ -3600,6 +3608,71 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       return [0];
     }
 
+    const pendingReports = new Map(), reportQueue = [];
+    let activeReports = 0;
+    function pumpReports() {
+      while (activeReports < 6 && reportQueue.length) {
+        activeReports++;
+        reportQueue.shift()().finally(() => { activeReports--; pumpReports(); });
+      }
+    }
+    function chartReport(s, priority=false) {
+      if (fundCache[s]) return Promise.resolve(fundCache[s]);
+      if (pendingReports.has(s)) return pendingReports.get(s);
+      const promise = new Promise(resolve => {
+        reportQueue[priority ? 'unshift' : 'push'](async () => {
+          let d;
+          try {
+            const res = await fetch('./fund/'+encodeURIComponent(s)+'.json');
+            if (res.ok) { d = await res.json(); if (!d.missing) fundCache[s]=d; }
+          } catch (_) {} finally { pendingReports.delete(s); resolve(d); }
+        });
+      });
+      pendingReports.set(s,promise); pumpReports(); return promise;
+    }
+    function chartMetrics(d) {
+      const pe=stockPe(d), q=d.quarters, p=d.pnl;
+      const cap=(d.ratios_top||[]).find(a=>/market cap/i.test(a[0]))?.[1];
+      const eps=p?.rows?.find(a=>/^EPS/i.test(a[0]));
+      const years=(p?.cols||[]).map((c,i)=>[Date.parse('01 '+c),fNum(eps?.[i+1])]).filter(a=>Number.isFinite(a[0])).slice(-4);
+      let peg='—';
+      if (pe && years.length===4 && years[0][1]>0 && years[3][1]>years[0][1] && Math.abs((years[3][0]-years[0][0])/86400000-1095)<3) {
+        peg=(pe/(100*(Math.cbrt(years[3][1]/years[0][1])-1))).toFixed(2);
+      }
+      function trend(re) {
+        const vals=q?.rows?.find(a=>re.test(a[0]))?.slice(1).slice(-4).map(fNum);
+        if (vals?.length!==4 || vals.includes(null)) return '—';
+        if (vals.slice(1).every((v,i)=>v>vals[i])) return '↗ Rising';
+        if (vals.slice(1).every((v,i)=>v<vals[i])) return '↘ Declining';
+        return 'Mixed';
+      }
+      return [cap||'—',peg,pe?pe.toFixed(1):'—',trend(/^(sales|revenue|income|interest earned)( |$)/i),trend(/^net profit/i)];
+    }
+    async function paintFinancials(box) {
+      const s=box.dataset.company, d=await chartReport(s,true);
+      if (!box.isConnected) return;
+      if (!d || d.missing) { box.textContent='Fundamentals unavailable'; return; }
+      const [cap,peg,pe,sales,profit]=chartMetrics(d);
+      const sec=secRows.find(a=>a.all_symbols?.includes(s));
+      const metric=(key,value,tip)=>'<div title="'+fEsc(tip)+'"><span class="kpi-k">'+key+'</span><b class="'+(value.startsWith('↗')?'up':value.startsWith('↘')?'down':'')+'">'+fEsc(value)+'</b></div>';
+      const period=d.quarters?.cols?.slice(-4)||[], tip='Quarter by quarter, '+period.join(' → ');
+      box.innerHTML=metric('Market cap',String(cap),'Company snapshot · '+(d.updated||'date unknown'))+metric('PEG · 3Y',peg,'P/E divided by positive 3-year annualized EPS growth (%)')+metric('P/E / Industry',pe+' / …','Median positive peer P/E, excluding this company')+metric('Sales · 4Q',sales,tip)+metric('Net profit · 4Q',profit,tip);
+      const target=box.querySelectorAll('b')[2];
+      let industry='—';
+      try {
+        if (sec) {
+          const have=new Set((await loadFundIndex()).filter(o=>o.has).map(o=>o.s));
+          const peers=sec.all_symbols.filter(x=>x!==s && have.has(x));
+          const values=(await Promise.all(peers.map(async x=>stockPe(await chartReport(x))))).filter(x=>x>0).sort((a,b)=>a-b);
+          const n=values.length;
+          if(n>=3) industry=((values[Math.floor((n-1)/2)]+values[Math.floor(n/2)])/2).toFixed(1);
+          target.title=sec.sector+' · '+n+' positive P/Es · median requires 3 peers';
+        }
+      } finally { target.textContent=pe+' / '+industry; }
+    }
+    const financialObserver=new IntersectionObserver(entries=>{
+      for(const e of entries) if(e.isIntersecting){ financialObserver.unobserve(e.target); paintFinancials(e.target).catch(()=>{}); }
+    },{rootMargin:'250px'});
     function stockPe(d) {
       const hit = (d?.ratios_top || []).find(([k]) => /stock p\/e/i.test(k));
       const v = hit ? parseFloat(String(hit[1]).replace(/,/g, "")) : NaN;

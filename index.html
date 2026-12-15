@@ -3952,29 +3952,35 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
       freshness.textContent = (offline ? 'Refresh failed · retrying · ' : '') + (stale ? 'Stale / awaiting intraday prices · ' : '') +
         (d.bar_end ? (d.intraday ? 'Delayed · ' : 'Daily · ') + 'Bar end ' + d.bar_end.slice(0,16).replace('T',' ') + ' IST' + (d.intraday ? ' · '+age+' min ago' : '') + ' · '+d.coverage+' symbols at latest bar' : 'Price time unavailable');
     }
+    const refreshLine=document.createElement('div');
+    freshness.after(refreshLine);
+    refreshLine.style.cssText='font-size:12px;font-variant-numeric:tabular-nums;line-height:1.5';
+    let checkedAt='',nextCheck=0;
+    const tickRefresh=()=>{
+      refreshLine.textContent='Auto-refresh · '+(checkedAt?'Checked '+checkedAt+' IST · ':'')+(busy?'Checking…':(offline?'Retry in ':'Next check in ')+Math.max(0,Math.ceil((nextCheck-Date.now())/1000))+'s');
+    };
     async function init() {
-      if (busy) return;
-      busy = true;
+      if(busy)return;
+      busy=true;nextCheck=Date.now()+60000;tickRefresh();
+      const request=async path=>{
+        const res=await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(40000)});
+        if(!res.ok)throw Error('Refresh unavailable');return res.json();
+      };
       try {
-        if (revision) {
-          const check = await fetch('./scan-status.json',{cache:'no-store'});
-          if (check.ok && (await check.json()).revision === revision) { offline=false; return; }
+        const status=await request('./scan-status.json?check='+Date.now()).catch(()=>null);
+        if(!revision||!status||status.revision!==revision){
+          const data=await request('./data.json?revision='+encodeURIComponent(status?.revision||Date.now()));
+          if(!data.revision || (revision && Date.parse(data.revision)<Date.parse(revision)) || (status && Date.parse(data.revision)<Date.parse(status.revision)))throw Error('Publication pending');
+          if(data.revision!==revision){applyPayload(data);lastSnapshot=data;revision=data.revision;}
         }
-        const res = await fetch('./data.json',{cache:'no-store'});
-        if (!res.ok) throw new Error("No data.json");
-        const data = await res.json();
-        if (!lastSnapshot || data.revision !== lastSnapshot.revision || data.updated_at !== lastSnapshot.updated_at) applyPayload(data);
-        lastSnapshot = data; revision = data.revision || ''; offline = false;
-      } catch (_) {
-        offline = true;
-        if (lastSnapshot) return;
-        document.getElementById('meta').textContent = 'Waiting for scan';
-        render(true);
-      } finally { busy = false; showAge(); }
+        checkedAt=new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour12:false});offline=false;
+      }catch(_){offline=true;if(!lastSnapshot)document.getElementById('meta').textContent='Waiting for scan';}
+      finally{busy=false;showAge();tickRefresh()}
     }
     init().then(fundFromHash);
-    setInterval(() => { if (!document.hidden) init(); }, 60000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) init(); });
+    setInterval(()=>{if(!busy && Date.now()>=nextCheck)init();else tickRefresh()},1000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)init()});
+    window.addEventListener('online',init);
   </script>
 </body>
 </html>

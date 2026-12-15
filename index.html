@@ -1343,7 +1343,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
   <script>
     const PAGE_SIZE = 24;
     let barsMap = {};
-    const boTypes={sky:['Blue Sky','Above the prior all-time high in available adjusted price history'],multi:['Multi-Year','Above the highest price of the previous 756 sessions (about 3 years)'],test:['Breakout & Retest','Broke a 60-session high 1–20 sessions ago, held it on closes, then pulled back to within ±1% today and recovered above it'],near:['Within 2%','At or up to 2% below the previous 60-session high']};
+    const boTypes={sky:['Blue Sky','Above the prior all-time high in available adjusted price history'],multi:['Multi-Year','Above the previous 756-session high, first set at least 2 years ago'],test:['Breakout & Retest','Broke a 60-session high 1–20 sessions ago, held it on closes, then pulled back to within ±1% today and recovered above it'],near:['Within 2%','At or up to 2% below the previous 60-session high']};
     let boRows=[],boType='sky',boReady=false;
     document.getElementById('boTypes').addEventListener('click',e=>{const key=e.target.closest('[data-bo]')?.dataset.bo;if(key){boType=key;render(true)}});
     let shRows=[], shLive=false, vfRows = [], vcpRows = [], htfRows = [], epRows = [], hrRows = [], trRows = [], bpRows = [], secRows = [];
@@ -3181,7 +3181,16 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
       }
       dataLoaded = true;
       barsMap = data.bars_map || {};
-      boReady=Array.isArray(data.breakout_results);boRows=data.breakout_results||[];
+      boReady=Array.isArray(data.breakout_results);boRows=(data.breakout_results||[]).filter(row=>{
+        const {multi}=row.setups;
+        if(multi){
+          const cutoff=new Date(multi.event);
+          cutoff.setUTCFullYear(cutoff.getUTCFullYear()-2);
+          if(cutoff.getUTCMonth()!==new Date(multi.event).getUTCMonth()) cutoff.setUTCDate(0);
+          if(!(Date.parse(multi.origin)<=cutoff.getTime())) delete row.setups.multi;
+        }
+        return Object.keys(row.setups).length>0;
+      });
       document.getElementById('m-bo').textContent=boReady?boRows.length:'…';
       shRows=data.shake_results||[]; shLive=!!data.intraday;
       document.getElementById('m-sh').textContent=shRows.length;

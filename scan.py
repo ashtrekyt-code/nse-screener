@@ -1271,6 +1271,8 @@ def main():
                 def record_break(key, start, stop, event):
                     j = start + int(np.argmax(highs[start:stop]))
                     pivot = float(highs[j])
+                    if key == 'multi' and df_sym.index[j].date() > (pd.Timestamp(event) - pd.DateOffset(years=2)).date():
+                        return
                     if pivot > 0:
                         setups[key] = dict(level=pivot, distance=100*(px/pivot-1), origin=df_sym.index[j].date().isoformat(), event=event)
                 n = len(highs)-1

@@ -1,7 +1,12 @@
 name: NSE scan
 
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/daily_scan.yml']
   schedule:
+    # Early starts for delayed GitHub schedules. Only wait from 09:05 IST onward.
+    - cron: '11,41 1-3 * * 1-5'
     # UTC. Delayed snapshots 09:36–15:36 IST, weekdays.
     - cron: '6,21,36,51 4-9 * * 1-5'
     - cron: '6 10 * * 1-5'
@@ -20,9 +25,11 @@ concurrency:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
 
       - uses: actions/setup-python@v5
         with:
@@ -31,26 +38,63 @@ jobs:
 
       - run: pip install -r requirements.txt
 
-      - name: Scan delayed session or closing data
+      - name: Refresh intraday snapshots or scan closing data
+        id: session
         env:
           TRIGGER: ${{ github.event.schedule }}
+        shell: bash
         run: |
           python -m py_compile scan.py
-          minutes=$((10#$(date -u +%H)*60 + 10#$(date -u +%M)))
-          if [[ "$TRIGGER" == 6* || ( -z "$TRIGGER" && $minutes -ge 245 && $minutes -le 620 ) ]]; then
-            python scan.py --intraday
-          elif [[ "$TRIGGER" == '45 10,11,13,15 * * 1-5' && $minutes -lt 945 ]]; then
-            python scan.py --strict || { code=$?; if [ "$code" -eq 3 ]; then echo 'Awaiting closing prices; next schedule will retry'; else exit "$code"; fi; }
+          minutes() { echo $(( $(date -u +%s) % 86400 / 60 )); }
+          now=$(minutes)
+          if (( $(date -u +%u) <= 5 && now >= 215 && now <= 615 )); then
+            echo 'market=yes' >> "$GITHUB_OUTPUT"
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            deadline=$((SECONDS+19500))
+            failures=0
+            while (( SECONDS < deadline && $(minutes) <= 615 )); do
+              if (( $(minutes) < 245 )); then sleep 30; continue; fi
+              started=$(date +%s)
+              last=$(python -c 'import json,datetime; print(int(datetime.datetime.fromisoformat(json.load(open("scan-status.json"))["bar_end"]).timestamp()))')
+              if (( started-last < 1800 && $(minutes) < 615 )); then sleep 30; continue; fi
+              if (( $(minutes) == 615 && started-last < 1200 )); then break; fi
+              echo "Starting delayed scan at $(date -u)"
+              if timeout 15m python -u scan.py --intraday; then
+                git add data.json scan-status.json
+                if [ -f sectors.json ]; then git add sectors.json; fi
+                if ! git diff --cached --quiet; then
+                  git commit -m 'Publish delayed NSE market scan'
+                  git pull --rebase origin main
+                  git push origin HEAD:main
+                  echo "Published at $(date -u)"
+                fi
+                failures=0
+              else
+                failures=$((failures+1))
+                echo "::warning::Scan failed, keeping previous published results"
+                if (( failures >= 3 )); then exit 1; fi
+              fi
+              if (( started % 86400 / 60 >= 615 )); then break; fi
+              while (( failures == 0 && $(date +%s) - started < 900 && $(minutes) < 615 && SECONDS < deadline )); do sleep 15; done
+              if (( failures > 0 )); then sleep 60; fi
+            done
+            exit 0
+          fi
+          if [[ "$TRIGGER" == 6* || "$TRIGGER" == 11* ]]; then exit 0; fi
+          if [[ "$TRIGGER" == '45 10,11,13,15 * * 1-5' && $now -lt 945 ]]; then
+            python scan.py --strict || { code=$?; if [ "$code" -ne 3 ]; then exit "$code"; fi; }
           else
             python scan.py
           fi
 
       - name: Fundamentals (Screener.in, up to 700 companies per run)
-        if: github.event.schedule == '45 0 * * 2-6'
+        if: steps.session.outputs.market != 'yes' && github.event.schedule == '45 0 * * 2-6'
         continue-on-error: true   # if Screener fails, the scan results still get saved
         run: python fundamentals.py
 
       - name: Commit results
+        if: steps.session.outputs.market != 'yes'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

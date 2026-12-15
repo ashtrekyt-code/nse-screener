@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NSE Market Tape · 8-in-1 Technical & Sector Screener</title>
+  <title>NSE Market Tape · 9-in-1 Technical & Sector Screener</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -998,7 +998,8 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
             <button class="mode-btn" data-mode="HR">Horizontal Res <span class="mode-cnt" id="m-hr">-</span></button>
             <button class="mode-btn" data-mode="TR">Tight Range <span class="mode-cnt" id="m-tr">-</span></button>
             <button class="mode-btn" data-mode="BP">Burst Power <span class="mode-cnt" id="m-bp">-</span></button>
-            <button class="mode-btn" data-mode="SH">Shakeout <span class="mode-cnt" id="m-sh">-</span></button>
+            <button class="mode-btn" data-mode="BO">Breakouts <span class="mode-cnt" id="m-bo">-</span></button>
+      <button class="mode-btn" data-mode="SH">Shakeout <span class="mode-cnt" id="m-sh">-</span></button>
       <button class="mode-btn" data-mode="BR">Market Breadth</button>
       <button class="mode-btn" data-mode="SEC">Top Sectors <span class="mode-cnt" id="m-sec">-</span></button>
             <button class="mode-btn" data-mode="FUND">Fundamentals</button>
@@ -1031,6 +1032,12 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       </div>
 
       <!-- 1. Volume Footprint Filter Bar -->
+      <div class="filter-bar hidden" id="boBar" style="flex-wrap:wrap">
+        <div id="boTypes" style="display:flex;flex-wrap:wrap;gap:5px"></div>
+        <input type="search" id="boSearch" placeholder="Symbol, name or sector" aria-label="Search breakouts">
+        <select id="boSortFilter" aria-label="Sort breakouts"><option value="rs">Highest RS</option><option value="near">Closest to level</option><option value="gain">Most above level</option><option value="vol">Highest relative volume</option><option value="capDown">Market cap ↓ Largest first</option><option value="capUp">Market cap ↑ Smallest first</option></select>
+        <span id="boNote" style="flex-basis:100%;font-size:12px;color:var(--muted)"></span>
+      </div>
       <div class="filter-bar hidden" id="shBar">
       <select id="shAverage" aria-label="Shakeout average"><option value="10">10 EMA</option><option value="21">21 EMA</option><option value="50">50 EMA</option><option value="150">150 DMA</option></select>
       <input type="search" id="shSearch" placeholder="Filter symbol / name..." />
@@ -1336,6 +1343,9 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
   <script>
     const PAGE_SIZE = 24;
     let barsMap = {};
+    const boTypes={sky:['Blue Sky','Above the prior all-time high in available adjusted price history'],multi:['Multi-Year','Above the highest price of the previous 756 sessions (about 3 years)'],test:['Breakout & Retest','Broke a 60-session high 1–20 sessions ago, held it on closes, then pulled back to within ±1% today and recovered above it'],near:['Within 2%','At or up to 2% below the previous 60-session high']};
+    let boRows=[],boType='sky',boReady=false;
+    document.getElementById('boTypes').addEventListener('click',e=>{const key=e.target.closest('[data-bo]')?.dataset.bo;if(key){boType=key;render(true)}});
     let shRows=[], shLive=false, vfRows = [], vcpRows = [], htfRows = [], epRows = [], hrRows = [], trRows = [], bpRows = [], secRows = [];
     let bpAsof = "";
     let filteredRows = [];
@@ -1670,7 +1680,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
         const eventFull = mode === "VF" ? (allDateToIdx.get(row.event_date) ?? -1) : (mode === "EP" ? (allDateToIdx.get(row.ep_date) ?? -1) : -1);
         const hasEvent = eventFull >= 0;
         const eventIdx = hasEvent ? eventFull - vs : -1;
-        let refPrice = null;
+        let refPrice = mode==='BO'?row.bo.level:null;
         if (mode === "VF") refPrice = hasEvent ? allBars[eventFull][2] : row.event_close;
         else if (mode === "VCP" || mode === "HTF") refPrice = row.pivot;
         else if (mode === "EP") refPrice = row.ep_high;
@@ -2835,6 +2845,11 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
     }
 
     function buildCardForMode(row, mode) {
+      if(mode==='BO'){
+        const b=row.bo, metrics=[['Breakout level','₹'+b.level.toFixed(2)],['Distance',(b.distance>0?'+':'')+b.distance.toFixed(2)+'%'],['Volume / 20D',row.volx==null?'—':row.volx.toFixed(2)+'×'],['Prior high',b.origin]];
+        const kpis=metrics.map(([k,v])=>'<div class="kpi"><div class="kpi-k">'+k+'</div><div class="kpi-v">'+v+'</div></div>').join('');
+        return buildCardShell(row,'accent-HVE','<span class="chip chip-HVE">'+boTypes[row.kind][0]+'</span>',kpis,(row.kind==='test'?'Broke out '+b.event+' · Retest ':row.kind==='near'?'Watch · ':'Crossed · ')+row.day+(shLive?' · Provisional':''),'BO');
+      }
       if (mode === 'SH') {
         const k=[ [row.maLabel,'₹'+row.ma.level.toFixed(2)],['Low','₹'+row.low.toFixed(2)],['Dip below',row.ma.dip.toFixed(2)+'%'],['Above MA','+'+row.ma.reclaim.toFixed(2)+'%'] ];
         return buildCardShell(row,'accent-HVE','<span class="chip chip-HVE">'+row.maLabel+'</span>',k.map(([key,val])=>'<div class="kpi"><div class="kpi-k">'+key+'</div><div class="kpi-v">'+val+'</div></div>').join(''),row.day+(shLive?' · Provisional':' · Reclaimed'),'SH');
@@ -2947,7 +2962,14 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
       if (activeMode === "SEC") grid.classList.remove("one-col");
       else grid.classList.toggle("one-col", oneCol);
 
-      if (activeMode === 'SH') {
+      if (activeMode === 'BO') {
+        const q=document.getElementById('boSearch').value.trim().toUpperCase(),sort=document.getElementById('boSortFilter').value;
+        const pool=boRows.filter(r=>(r.symbol+' '+r.name+' '+r.sector).toUpperCase().includes(q));
+        document.getElementById('boTypes').innerHTML=Object.entries(boTypes).map(([key,[label]])=>'<button type="button" class="seg-btn '+(key===boType?'active':'')+'" aria-pressed="'+(key===boType)+'" data-bo="'+key+'">'+label+' · '+pool.filter(r=>r.setups[key]).length+'</button>').join('');
+        filteredRows=pool.filter(r=>r.setups[boType]).map(r=>({...r,bo:r.setups[boType],kind:boType}));
+        filteredRows.sort((a,b)=>sort==='vol'?b.volx-a.volx:sort==='near'?Math.abs(a.bo.distance)-Math.abs(b.bo.distance):sort==='gain'?b.bo.distance-a.bo.distance:b.rs_rating-a.rs_rating);
+        document.getElementById('boNote').textContent=boReady?boTypes[boType][1]+' · '+(shLive?'Provisional intraday':'Closing scan')+' · Matches can overlap':'Waiting for the first breakout scan';
+      } else if (activeMode === 'SH') {
         const span=document.getElementById('shAverage').value, q=document.getElementById('shSearch').value.trim().toUpperCase(), sort=document.getElementById('shSortFilter').value;
         const matches=shRows.filter(r=>r.levels[span]);
         filteredRows=matches.filter(r=>(r.symbol+' '+r.name).toUpperCase().includes(q)).map(r=>({...r,ma:r.levels[span],maLabel:span+(span==='150'?' DMA':' EMA')}));
@@ -3140,7 +3162,7 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
       });
       vfRows = pick(scanRows.vf); vcpRows = pick(scanRows.vcp, rsMin.VCP); htfRows = pick(scanRows.htf);
       epRows = pick(scanRows.ep); hrRows = pick(scanRows.hr, rsMin.HR); trRows = pick(scanRows.tr, rsMin.TR);
-      bpRows = pick(scanRows.bp); pick(shRows);
+      bpRows = pick(scanRows.bp); pick(shRows); pick(boRows);
       Object.entries({ vf: vfRows, vcp: vcpRows, htf: htfRows, ep: epRows, hr: hrRows, tr: trRows, bp: bpRows })
         .forEach(([id, rows]) => { document.getElementById(`m-${id}`).textContent = rows.length; });
     }
@@ -3159,6 +3181,8 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
       }
       dataLoaded = true;
       barsMap = data.bars_map || {};
+      boReady=Array.isArray(data.breakout_results);boRows=data.breakout_results||[];
+      document.getElementById('m-bo').textContent=boReady?boRows.length:'…';
       shRows=data.shake_results||[]; shLive=!!data.intraday;
       document.getElementById('m-sh').textContent=shRows.length;
       vfRows = data.results || [];
@@ -3484,7 +3508,7 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
     }
 
     // --- EVENT LISTENERS ---
-    const MODE_BARS = { SH: "shBar", VF: "vfBar", VCP: "vcpBar", HTF: "htfBar", EP: "epBar", HR: "hrBar", TR: "trBar", BP: "bpBar", SEC: "secBar" };
+    const MODE_BARS = { BO:"boBar", SH: "shBar", VF: "vfBar", VCP: "vcpBar", HTF: "htfBar", EP: "epBar", HR: "hrBar", TR: "trBar", BP: "bpBar", SEC: "secBar" };
 
     document.querySelectorAll("#modeSwitch .mode-btn").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -3524,7 +3548,7 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
     bindSegTabs("secScopeTabs", "scope", v => { secScope = v; });
 
     [
-      "shSearch", "shAverage", "shSortFilter", "vfSearch", "vfRsFilter", "vfCandleFilter", "vfDaysFilter", "vfTurnoverFilter", "vfSortFilter",
+      "boSearch", "boSortFilter", "shSearch", "shAverage", "shSortFilter", "vfSearch", "vfRsFilter", "vfCandleFilter", "vfDaysFilter", "vfTurnoverFilter", "vfSortFilter",
       "vcpSearch", "vcpRsFilter", "vcpTFilter", "vcpTightFilter", "vcpDryFilter", "vcpSortFilter",
       "htfSearch", "htfPoleFilter", "htfDepthFilter", "htfSortFilter",
       "epSearch", "epGainFilter", "epVolFilter", "epDaysFilter", "epSortFilter",

@@ -1277,18 +1277,25 @@ def main():
                 day = end.date().isoformat()
                 if n >= 1 and px > highs[:n].max():
                     record_break('sky',0,n,day)
-                # First occurrence of the highest prior adjusted close across available history.
-                if n and px > closes[:n].max():
-                    peak = int(np.argmax(closes[:n]))
-                    level = float(closes[peak])
-                    origin = pd.Timestamp(df_sym.index[peak].date())
-                    asof = pd.Timestamp(day)
-                    months = (asof.year-origin.year)*12 + asof.month-origin.month
-                    if origin + pd.DateOffset(months=months) > asof:
+                # Keep breakouts from the latest five completed sessions if price still holds above the level.
+                for event_idx in range(n, max(0, n-5), -1):
+                    if event_idx < 1 or px <= closes[event_idx-1]:
+                        continue
+                    prior_closes = closes[:event_idx]
+                    peak_idx = int(np.argmax(prior_closes))
+                    level = float(prior_closes[peak_idx])
+                    if closes[event_idx] <= level or level <= 0:
+                        continue
+                    origin = pd.Timestamp(df_sym.index[peak_idx].date())
+                    event_date = pd.Timestamp(df_sym.index[event_idx].date())
+                    months = (event_date.year-origin.year)*12 + event_date.month-origin.month
+                    if origin + pd.DateOffset(months=months) > event_date:
                         months -= 1
-                    if months >= 18 and level > 0:
+                    if months >= 18:
                         setups['multi'] = dict(level=level, distance=100*(px/level-1),
-                                               origin=origin.date().isoformat(), event=day, ageMonths=int(months))
+                                               origin=origin.date().isoformat(),
+                                               event=event_date.date().isoformat(), ageMonths=int(months))
+                        break
                 if n >= 60:
                     resistance = highs[n-60:n].max()
                     if resistance*.98 <= px <= resistance:

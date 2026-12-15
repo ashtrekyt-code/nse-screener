@@ -1034,6 +1034,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       <!-- 1. Volume Footprint Filter Bar -->
       <div class="filter-bar hidden" id="boBar" style="flex-wrap:wrap">
         <div id="boTypes" style="display:flex;flex-wrap:wrap;gap:5px"></div>
+        <select id="boAge" aria-label="Resistance age" style="display:none"></select>
         <input type="search" id="boSearch" placeholder="Symbol, name or sector" aria-label="Search breakouts">
         <select id="boSortFilter" aria-label="Sort breakouts"><option value="rs">Highest RS</option><option value="near">Closest to level</option><option value="gain">Most above level</option><option value="vol">Highest relative volume</option><option value="capDown">Market cap ↓ Largest first</option><option value="capUp">Market cap ↑ Smallest first</option></select>
         <span id="boNote" style="flex-basis:100%;font-size:12px;color:var(--muted)"></span>
@@ -1343,7 +1344,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
   <script>
     const PAGE_SIZE = 24;
     let barsMap = {};
-    const boTypes={sky:['Blue Sky','Above the prior all-time high in available adjusted price history'],multi:['Multi-Year','Above the previous 756-session high, first set at least 2 years ago'],test:['Breakout & Retest','Broke a 60-session high 1–20 sessions ago, held it on closes, then pulled back to within ±1% today and recovered above it'],near:['Within 2%','At or up to 2% below the previous 60-session high']};
+    const boTypes={sky:['Blue Sky','Above the prior all-time high in available adjusted price history'],multi:['Multi-Year','Above the highest prior adjusted close in available history, first set at least 18 months ago'],test:['Breakout & Retest','Broke a 60-session high 1–20 sessions ago, held it on closes, then pulled back to within ±1% today and recovered above it'],near:['Within 2%','At or up to 2% below the previous 60-session high']};
     let boRows=[],boType='sky',boReady=false;
     document.getElementById('boTypes').addEventListener('click',e=>{const key=e.target.closest('[data-bo]')?.dataset.bo;if(key){boType=key;render(true)}});
     let shRows=[], shLive=false, vfRows = [], vcpRows = [], htfRows = [], epRows = [], hrRows = [], trRows = [], bpRows = [], secRows = [];
@@ -2846,9 +2847,9 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
 
     function buildCardForMode(row, mode) {
       if(mode==='BO'){
-        const b=row.bo, metrics=[['Breakout level','₹'+b.level.toFixed(2)],['Distance',(b.distance>0?'+':'')+b.distance.toFixed(2)+'%'],['Volume / 20D',row.volx==null?'—':row.volx.toFixed(2)+'×'],['Prior high',b.origin]];
+        const b=row.bo, metrics=[['Breakout level','₹'+b.level.toFixed(2)],['Distance',(b.distance>0?'+':'')+b.distance.toFixed(2)+'%'],['Volume / 20D',row.volx==null?'—':row.volx.toFixed(2)+'×'],[row.kind==='multi'?'Prior closing high':'Prior high',b.origin]];
         const kpis=metrics.map(([k,v])=>'<div class="kpi"><div class="kpi-k">'+k+'</div><div class="kpi-v">'+v+'</div></div>').join('');
-        return buildCardShell(row,'accent-HVE','<span class="chip chip-HVE">'+boTypes[row.kind][0]+'</span>',kpis,(row.kind==='test'?'Broke out '+b.event+' · Retest ':row.kind==='near'?'Watch · ':'Crossed · ')+row.day+(shLive?' · Provisional':''),'BO');
+        return buildCardShell(row,'accent-HVE','<span class="chip chip-HVE">'+boTypes[row.kind][0]+'</span>',kpis,(row.kind==='test'?'Broke out '+b.event+' · Retest ':row.kind==='near'?'Watch · ':row.kind==='multi'?'Resistance age '+Math.floor(b.ageMonths/12)+'y '+(b.ageMonths%12)+'m · Crossed · ':'Crossed · ')+row.day+(shLive?' · Provisional':''),'BO');
       }
       if (mode === 'SH') {
         const k=[ [row.maLabel,'₹'+row.ma.level.toFixed(2)],['Low','₹'+row.low.toFixed(2)],['Dip below',row.ma.dip.toFixed(2)+'%'],['Above MA','+'+row.ma.reclaim.toFixed(2)+'%'] ];
@@ -2966,7 +2967,16 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
         const q=document.getElementById('boSearch').value.trim().toUpperCase(),sort=document.getElementById('boSortFilter').value;
         const pool=boRows.filter(r=>(r.symbol+' '+r.name+' '+r.sector).toUpperCase().includes(q));
         document.getElementById('boTypes').innerHTML=Object.entries(boTypes).map(([key,[label]])=>'<button type="button" class="seg-btn '+(key===boType?'active':'')+'" aria-pressed="'+(key===boType)+'" data-bo="'+key+'">'+label+' · '+pool.filter(r=>r.setups[key]).length+'</button>').join('');
-        filteredRows=pool.filter(r=>r.setups[boType]).map(r=>({...r,bo:r.setups[boType],kind:boType}));
+        const age=document.getElementById('boAge');
+        age.style.display=boType==='multi'?'inline-block':'none';
+        const bands=[[0,'All periods'],[18,'18 months–3 years'],[36,'3–5 years'],[60,'5–10 years'],[120,'10–15 years'],[180,'15–20 years'],[240,'20+ years']];
+        const selected=Number(age.value);
+        const inBand=(r,min)=>{
+          const m=r.setups.multi?.ageMonths;
+          return m>=18 && (!min || (m>=min && m<(bands.find(([start])=>start>min)?.[0]??Infinity)));
+        };
+        if(boType==='multi') age.replaceChildren(...bands.map(([min,label])=>new Option(label+' · '+pool.filter(r=>inBand(r,min)).length,min,false,min===selected)));
+        filteredRows=pool.filter(r=>r.setups[boType] && (boType!=='multi'||inBand(r,selected))).map(r=>({...r,bo:r.setups[boType],kind:boType}));
         filteredRows.sort((a,b)=>sort==='vol'?b.volx-a.volx:sort==='near'?Math.abs(a.bo.distance)-Math.abs(b.bo.distance):sort==='gain'?b.bo.distance-a.bo.distance:b.rs_rating-a.rs_rating);
         document.getElementById('boNote').textContent=boReady?boTypes[boType][1]+' · '+(shLive?'Provisional intraday':'Closing scan')+' · Matches can overlap':'Waiting for the first breakout scan';
       } else if (activeMode === 'SH') {
@@ -3183,12 +3193,7 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
       barsMap = data.bars_map || {};
       boReady=Array.isArray(data.breakout_results);boRows=(data.breakout_results||[]).filter(row=>{
         const {multi}=row.setups;
-        if(multi){
-          const cutoff=new Date(multi.event);
-          cutoff.setUTCFullYear(cutoff.getUTCFullYear()-2);
-          if(cutoff.getUTCMonth()!==new Date(multi.event).getUTCMonth()) cutoff.setUTCDate(0);
-          if(!(Date.parse(multi.origin)<=cutoff.getTime())) delete row.setups.multi;
-        }
+        if(multi && !(multi.ageMonths>=18)) delete row.setups.multi;
         return Object.keys(row.setups).length>0;
       });
       document.getElementById('m-bo').textContent=boReady?boRows.length:'…';
@@ -3557,7 +3562,7 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
     bindSegTabs("secScopeTabs", "scope", v => { secScope = v; });
 
     [
-      "boSearch", "boSortFilter", "shSearch", "shAverage", "shSortFilter", "vfSearch", "vfRsFilter", "vfCandleFilter", "vfDaysFilter", "vfTurnoverFilter", "vfSortFilter",
+      "boSearch", "boAge", "boSortFilter", "shSearch", "shAverage", "shSortFilter", "vfSearch", "vfRsFilter", "vfCandleFilter", "vfDaysFilter", "vfTurnoverFilter", "vfSortFilter",
       "vcpSearch", "vcpRsFilter", "vcpTFilter", "vcpTightFilter", "vcpDryFilter", "vcpSortFilter",
       "htfSearch", "htfPoleFilter", "htfDepthFilter", "htfSortFilter",
       "epSearch", "epGainFilter", "epVolFilter", "epDaysFilter", "epSortFilter",

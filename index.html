@@ -1344,7 +1344,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
   <script>
     const PAGE_SIZE = 24;
     let barsMap = {};
-    const boTypes={sky:['Blue Sky','Above the prior all-time high in available adjusted price history'],multi:['Multi-Year','Above the highest prior adjusted close in available history, first set at least 18 months ago'],test:['Breakout & Retest','Broke a 60-session high 1–20 sessions ago, held it on closes, then pulled back to within ±1% today and recovered above it'],near:['Within 2%','At or up to 2% below the previous 60-session high']};
+    const boTypes={sky:['Blue Sky','Above the prior all-time high in available adjusted price history'],multi:['Multi-Year','Broke a multi-year closing high in the last 5 sessions, with resistance at least 18 months old; price still holds above it'],test:['Breakout & Retest','Broke a 60-session high 1–20 sessions ago, held it on closes, then pulled back to within ±1% today and recovered above it'],near:['Within 2%','At or up to 2% below the previous 60-session high']};
     let boRows=[],boType='sky',boReady=false;
     document.getElementById('boTypes').addEventListener('click',e=>{const key=e.target.closest('[data-bo]')?.dataset.bo;if(key){boType=key;render(true)}});
     let shRows=[], shLive=false, vfRows = [], vcpRows = [], htfRows = [], epRows = [], hrRows = [], trRows = [], bpRows = [], secRows = [];
@@ -2849,7 +2849,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       if(mode==='BO'){
         const b=row.bo, metrics=[['Breakout level','₹'+b.level.toFixed(2)],['Distance',(b.distance>0?'+':'')+b.distance.toFixed(2)+'%'],['Volume / 20D',row.volx==null?'—':row.volx.toFixed(2)+'×'],[row.kind==='multi'?'Prior closing high':'Prior high',b.origin]];
         const kpis=metrics.map(([k,v])=>'<div class="kpi"><div class="kpi-k">'+k+'</div><div class="kpi-v">'+v+'</div></div>').join('');
-        return buildCardShell(row,'accent-HVE','<span class="chip chip-HVE">'+boTypes[row.kind][0]+'</span>',kpis,(row.kind==='test'?'Broke out '+b.event+' · Retest ':row.kind==='near'?'Watch · ':row.kind==='multi'?'Resistance age '+Math.floor(b.ageMonths/12)+'y '+(b.ageMonths%12)+'m · Crossed · ':'Crossed · ')+row.day+(shLive?' · Provisional':''),'BO');
+        return buildCardShell(row,'accent-HVE','<span class="chip chip-HVE">'+boTypes[row.kind][0]+'</span>',kpis,(row.kind==='test'?'Broke out '+b.event+' · Retest ':row.kind==='near'?'Watch · ':row.kind==='multi'?'Resistance age '+Math.floor(b.ageMonths/12)+'y '+(b.ageMonths%12)+'m · Crossed · ':'Crossed · ')+(row.kind==='multi'?b.event:row.day)+(shLive?' · Provisional':''),'BO');
       }
       if (mode === 'SH') {
         const k=[ [row.maLabel,'₹'+row.ma.level.toFixed(2)],['Low','₹'+row.low.toFixed(2)],['Dip below',row.ma.dip.toFixed(2)+'%'],['Above MA','+'+row.ma.reclaim.toFixed(2)+'%'] ];

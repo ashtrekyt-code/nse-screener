@@ -1271,16 +1271,24 @@ def main():
                 def record_break(key, start, stop, event):
                     j = start + int(np.argmax(highs[start:stop]))
                     pivot = float(highs[j])
-                    if key == 'multi' and df_sym.index[j].date() > (pd.Timestamp(event) - pd.DateOffset(years=2)).date():
-                        return
                     if pivot > 0:
                         setups[key] = dict(level=pivot, distance=100*(px/pivot-1), origin=df_sym.index[j].date().isoformat(), event=event)
                 n = len(highs)-1
                 day = end.date().isoformat()
                 if n >= 1 and px > highs[:n].max():
                     record_break('sky',0,n,day)
-                if n >= 756 and px > highs[n-756:n].max():
-                    record_break('multi',n-756,n,day)
+                # First occurrence of the highest prior adjusted close across available history.
+                if n and px > closes[:n].max():
+                    peak = int(np.argmax(closes[:n]))
+                    level = float(closes[peak])
+                    origin = pd.Timestamp(df_sym.index[peak].date())
+                    asof = pd.Timestamp(day)
+                    months = (asof.year-origin.year)*12 + asof.month-origin.month
+                    if origin + pd.DateOffset(months=months) > asof:
+                        months -= 1
+                    if months >= 18 and level > 0:
+                        setups['multi'] = dict(level=level, distance=100*(px/level-1),
+                                               origin=origin.date().isoformat(), event=day, ageMonths=int(months))
                 if n >= 60:
                     resistance = highs[n-60:n].max()
                     if resistance*.98 <= px <= resistance:

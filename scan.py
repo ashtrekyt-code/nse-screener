@@ -1179,6 +1179,7 @@ def main():
     today = cutoff.tz_localize(None).normalize()
     ends = Counter()
     shakes = []
+    breakouts = []
     breadth_frames = {}
     if live and (now.weekday() >= 5 or not 575 <= now.hour * 60 + now.minute <= 950):
         print('Outside delayed session, skipping late trigger')
@@ -1264,6 +1265,33 @@ def main():
 
                 cname = symbol_map.get(sym, "")
                 hit, n_bars = False, 0
+                highs = df_sym.High.to_numpy(dtype=float)
+                px = float(closes[-1])
+                setups = {}
+                def record_break(key, start, stop, event):
+                    j = start + int(np.argmax(highs[start:stop]))
+                    pivot = float(highs[j])
+                    if pivot > 0:
+                        setups[key] = dict(level=pivot, distance=100*(px/pivot-1), origin=df_sym.index[j].date().isoformat(), event=event)
+                n = len(highs)-1
+                day = end.date().isoformat()
+                if n >= 1 and px > highs[:n].max():
+                    record_break('sky',0,n,day)
+                if n >= 756 and px > highs[n-756:n].max():
+                    record_break('multi',n-756,n,day)
+                if n >= 60:
+                    resistance = highs[n-60:n].max()
+                    if resistance*.98 <= px <= resistance:
+                        record_break('near',n-60,n,None)
+                    for j in range(n-1,max(59,n-21),-1):
+                        pivot = highs[j-60:j].max()
+                        if closes[j] > pivot and closes[j:n].min() >= pivot and px > pivot and pivot*.99 <= float(df_sym.Low.iloc[-1]) <= pivot*1.01 and closes[n-1] > float(df_sym.Low.iloc[-1]):
+                            record_break('test',j-60,j,df_sym.index[j].date().isoformat())
+                            break
+                if setups:
+                    hit = True
+                    avg = float(df_sym.Volume.iloc[max(0,n-20):n].mean())
+                    breakouts.append(dict(symbol=sym,name=cname,ltp=px,day=day,setups=setups,volx=float(df_sym.Volume.iloc[-1])/avg if avg>0 else None))
                 series = df_sym['Close']
                 low = float(df_sym.Low.iloc[-1])
                 levels = {}
@@ -1363,7 +1391,9 @@ def main():
     latest = max(qualifying)
     print('Session coverage:',ends.most_common(4))
     shakes = enrich([r for r in shakes if r["symbol"] in bars_map and r["day"] == latest.date().isoformat()])
-    active = {r["symbol"] for grp in (shakes, vf_res, vcp_res, htf_res, ep_res, hr_res, tr_res, bp_res) for r in grp}
+    breakouts = enrich([r for r in breakouts if r['symbol'] in bars_map and r['day']==latest.date().isoformat()])
+    print('Breakout matches', {k:sum(k in r['setups'] for r in breakouts) for k in ('sky','multi','test','near')})
+    active = {r["symbol"] for grp in (breakouts, shakes, vf_res, vcp_res, htf_res, ep_res, hr_res, tr_res, bp_res) for r in grp}
     bars_map = {k: v for k, v in bars_map.items() if k in active}
 
     ist = timezone(timedelta(hours=5, minutes=30))
@@ -1431,7 +1461,7 @@ def main():
         raise
     payload = {
         'breadth': breadth,
-        'market_caps': caps, 'shake_results': shakes,
+        'market_caps': caps, 'shake_results': shakes, 'breakout_results': breakouts,
         'revision': datetime.now(ist).isoformat(),
         'bar_end': latest.isoformat(), 'coverage': ends[latest], 'intraday': live,
         "updated_at": datetime.now(ist).strftime("%d %b %Y, %I:%M %p IST"),

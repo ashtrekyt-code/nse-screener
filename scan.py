@@ -1181,6 +1181,14 @@ def main():
     shakes = []
     breakouts = []
     breadth_frames = {}
+    blast_sessions = set()
+    blast_candidates = {}
+    blast_covered = {}
+    blast_start = pd.Timestamp('2020-01-01')
+    last_complete_day = now.date()
+    if now.hour * 60 + now.minute < 930:
+        last_complete_day -= timedelta(days=1)
+    blast_end = pd.Timestamp(last_complete_day)
     if live and (now.weekday() >= 5 or not 575 <= now.hour * 60 + now.minute <= 950):
         print('Outside delayed session, skipping late trigger')
         return
@@ -1232,6 +1240,18 @@ def main():
                     continue
                 if getattr(df_sym.index, "tz", None) is not None:
                     df_sym.index = df_sym.index.tz_localize(None)
+
+                # Use completed adjusted daily closes before intraday and other scan filters.
+                history = df_sym.loc['2019-12-01':blast_end, 'Close']
+                if len(history) >= 3:
+                    blast_sessions.update(history.index)
+                    returns = history.pct_change(fill_method=None)
+                    eligible = (returns.index >= blast_start) & (returns.to_numpy() >= 0.12 - 1e-10)
+                    if (returns.index[2:] >= blast_start).any():
+                        blast_covered[sym] = history.index[-1]
+                    if eligible.any():
+                        blast_candidates[sym] = [(history.index[j-1], history.index[j], float(returns.iloc[j]))
+                                                for j in np.flatnonzero(eligible)]
 
                 if live:
                     cols = ['Open', 'High', 'Low', 'Close', 'Volume']
@@ -1476,7 +1496,30 @@ def main():
     except Exception as exc:
         print('Breadth failed:', repr(exc))
         raise
+    completed_through = min(latest.tz_localize(None).normalize(), blast_end)
+    session_numbers = {date: i for i, date in enumerate(sorted(blast_sessions))}
+    double_blast = []
+    for symbol, candidates in sorted(blast_candidates.items()):
+        streaks = []
+        streak = []
+        for previous, date, daily_gain in candidates:
+            if date > completed_through:
+                break
+            session = session_numbers[date]
+            if session_numbers[previous] != session - 1 or (streak and streak[-1][0] != session - 1):
+                if len(streak) >= 2:
+                    streaks.append([row[1:] for row in streak])
+                streak = []
+            if session_numbers[previous] == session - 1:
+                streak.append((session, date.date().isoformat(), round(daily_gain * 100, 4)))
+        if len(streak) >= 2:
+            streaks.append([row[1:] for row in streak])
+        if streaks:
+            double_blast.append(dict(symbol=symbol, name=symbol_map[symbol], streaks=streaks))
+
     payload = {
+        'double_blast': dict(rows=double_blast, covered=sum(end >= blast_start for end in blast_covered.values()),
+                             as_of=completed_through.date().isoformat()),
         'breadth': breadth,
         'market_caps': caps, 'shake_results': shakes, 'breakout_results': breakouts,
         'revision': datetime.now(ist).isoformat(),

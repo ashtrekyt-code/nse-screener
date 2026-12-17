@@ -1026,7 +1026,7 @@ def load_or_fetch_sectors(valid_symbols: set[str]) -> dict[str, dict]:
     return industries
 
 
-def extract_stock_snapshot(df: pd.DataFrame) -> tuple[dict | None, dict[int, float]]:
+def extract_stock_snapshot(df: pd.DataFrame, intraday: bool = False) -> tuple[dict | None, dict[int, float]]:
     """Compute current + 1W/2W/3W historical snapshots for sector breadth & rank tracking."""
     if len(df) < 65:
         return None, {}
@@ -1058,7 +1058,14 @@ def extract_stock_snapshot(df: pd.DataFrame) -> tuple[dict | None, dict[int, flo
     curr, _ = snap(n - 1)
     if curr is None:
         return None, {}
-    curr["hist"] = {}
+    completed = df.iloc[:-1] if intraday else df
+    ranges = (completed['High'].tail(40) / completed['Low'].tail(40).where(lambda low: low > 0) - 1) * 100
+    if len(ranges) == 40 and ranges.notna().all():
+        curr['adr20'] = float(ranges.iloc[-20:].mean())
+        curr['adr_previous20'] = float(ranges.iloc[:20].mean())
+    recent = completed.tail(20)
+    curr['turnover20_cr'] = float((recent['Close'] * recent['Volume']).mean()) / 1e7
+    curr['hist'] = {}
     hist_rs: dict[int, float] = {}
     for w in (1, 2, 3):
         hi, hr = snap(n - 1 - w * 5)
@@ -1112,6 +1119,34 @@ def compute_sector_rankings(
             "up_today_pct": int(round(sum(1 for x in snaps if x[1]["ret_1d"] > 0) / cnt * 100.0)),
         }
 
+    comparable_market = [st for st in stock_stats.values() if 1 in st['hist']]
+    market_return = float(np.median([st['ret_1m'] for st in comparable_market])) if comparable_market else None
+    market_previous = float(np.median([st['hist'][1]['ret_1m'] for st in comparable_market])) if comparable_market else None
+
+    def describe_group(snaps):
+        stats = [st for _, st, _ in snaps]
+        result = {}
+        ranges = [st for st in stats if 'adr20' in st]
+        if ranges:
+            adr = float(np.median([st['adr20'] for st in ranges]))
+            previous = float(np.median([st['adr_previous20'] for st in ranges]))
+            level = 'High' if adr >= 3 else 'Low'
+            trend = 'Improving' if adr > previous * 1.10 else 'Weakening' if adr < previous * 0.90 else 'Stable'
+            result.update(adr_pct=round(adr, 2), adr_previous_pct=round(previous, 2), adr_level=level, adr_trend=trend)
+        turnover = float(np.median([st['turnover20_cr'] for st in stats]))
+        result.update(liquidity_cr=round(turnover, 2), liquidity_level='High' if turnover >= 5 else 'Low')
+        comparable = [st for st in stats if 1 in st['hist']]
+        if market_return is not None and len(comparable) >= SECTOR_MIN_LIQUID_STOCKS:
+            excess = float(np.median([st['ret_1m'] for st in comparable])) - market_return
+            previous_excess = float(np.median([st['hist'][1]['ret_1m'] for st in comparable])) - market_previous
+            momentum = excess - previous_excess
+            if excess >= 0:
+                phase = 'Leading' if momentum >= 0 else 'Weakening'
+            else:
+                phase = 'Improving' if momentum >= 0 else 'Lagging'
+            result.update(strength_phase=phase, relative_return_pp=round(excess, 2), relative_momentum_pp=round(momentum, 2))
+        return result
+
     week_ranks, curr_data = {}, {}
     for w in (0, 1, 2, 3):
         scored = [(ind, *res) for ind, info in sector_map.items() if (res := score_group(info.get("symbols", []), w))]
@@ -1163,6 +1198,7 @@ def compute_sector_rankings(
             "uptrend_pct": up_pct, "support_level": sup_lvl, "support_text": sup_txt,
             "ret_1d": m["ret_1d"], "ret_1w": m["ret_1w"], "ret_1m": m["ret_1m"], "avg_rs": m["avg_rs"],
             "up_today_pct": m["up_today_pct"],
+            "group_readings": describe_group(m["snaps"]),
             "setup_count": len(setups_list), "setup_stocks": setups_list, "leaders": leaders_list, "all_symbols": all_syms,
         })
     return out
@@ -1368,7 +1404,7 @@ def main():
                     if len(closes) > days and closes[-1 - days] > 0:
                         period_ret[key][sym] = float(closes[-1] / closes[-1 - days] - 1.0)
 
-                snap, h_rs = extract_stock_snapshot(df_sym)
+                snap, h_rs = extract_stock_snapshot(df_sym, intraday=live)
                 if snap is not None:
                     stock_stats[sym] = snap
                     for wk, val in h_rs.items():

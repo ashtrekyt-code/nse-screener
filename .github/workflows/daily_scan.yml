@@ -14,6 +14,11 @@ on:
     - cron: '45 10,11,13,15 * * 1-5'
     - cron: '45 0 * * 2-6'
   workflow_dispatch:
+    inputs:
+      circuit_backfill:
+        description: Verify historical upper-circuit streaks using NSE archives
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -42,9 +47,14 @@ jobs:
         id: session
         env:
           TRIGGER: ${{ github.event.schedule }}
+          CIRCUIT_BACKFILL: ${{ inputs.circuit_backfill }}
         shell: bash
         run: |
           python -m py_compile scan.py
+          if [[ "$CIRCUIT_BACKFILL" == true ]]; then
+            python -u scan.py --circuit-backfill
+            exit 0
+          fi
           minutes() { echo $(( $(date -u +%s) % 86400 / 60 )); }
           now=$(minutes)
           if (( $(date -u +%u) <= 5 && now >= 215 && now <= 615 )); then
@@ -70,6 +80,7 @@ jobs:
                   echo "Published at $(date -u)"
                 fi
                 failures=0
+                if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then break; fi
               else
                 failures=$((failures+1))
                 echo "::warning::Scan failed, keeping previous published results"

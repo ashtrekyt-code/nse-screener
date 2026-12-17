@@ -1169,7 +1169,7 @@ def compute_sector_rankings(
 
 
 # ---------------- MAIN PIPELINE ----------------
-def scan_upper_circuits(blast_rows):
+def scan_upper_circuits(blast_rows, download_limit):
     from concurrent.futures import ThreadPoolExecutor
     from decimal import Decimal, InvalidOperation
     import csv
@@ -1195,7 +1195,7 @@ def scan_upper_circuits(blast_rows):
         day = datetime.strptime(date, '%Y-%m-%d').strftime('%d%m%y')
         url = f'https://nsearchives.nseindia.com/archives/equities/bhavcopy/pr/PR{day}.zip'
         try:
-            response = requests.get(url, timeout=15)
+            response = requests.get(url, timeout=(4, 8))
             response.raise_for_status()
             with zipfile.ZipFile(io.BytesIO(response.content)) as report:
                 def rows(prefix):
@@ -1223,11 +1223,15 @@ def scan_upper_circuits(blast_rows):
         except (requests.RequestException, OSError, zipfile.BadZipFile, StopIteration, KeyError):
             return date, None
 
-    missing = sorted(set(candidates) - reports.keys())
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        for date, hits in pool.map(read_report, missing):
-            if hits is not None:
-                reports[date] = hits
+    missing = sorted(set(candidates) - reports.keys(), reverse=True)
+    to_fetch = missing[:download_limit]
+    if to_fetch:
+        print(f'Checking {len(to_fetch)} NSE reports ({len(missing)} pending)', flush=True)
+        with ThreadPoolExecutor(max_workers=10) as pool:
+            for date, hits in pool.map(read_report, to_fetch):
+                if hits is not None:
+                    reports[date] = hits
+        print(f'NSE reports verified: {len(reports)} / {len(candidates)}', flush=True)
 
     circuit_rows = []
     for row in blast_rows:
@@ -1598,7 +1602,7 @@ def main():
         if streaks:
             double_blast.append(dict(symbol=symbol, name=symbol_map[symbol], streaks=streaks))
 
-    circuit_rows, circuit_days, missing_circuit_days = scan_upper_circuits(double_blast)
+    circuit_rows, circuit_days, missing_circuit_days = scan_upper_circuits(double_blast, download_limit=0 if live else 20)
     payload = {
         'double_blast': dict(rows=double_blast, upper_circuit_rows=circuit_rows,
                              circuit_days=circuit_days, missing_circuit_days=missing_circuit_days, covered=sum(end >= blast_start for end in blast_covered.values()),
@@ -1638,5 +1642,30 @@ def main():
     print(f"Done. VF:{len(vf_res)} VCP:{len(vcp_res)} HTF:{len(htf_res)} EP:{len(ep_res)} HR:{len(hr_res)} TR:{len(tr_res)} BP:{len(bp_res)} SEC:{len(sec_res)}")
 
 
+def backfill_upper_circuits():
+    from pathlib import Path
+
+    path = Path('data.json')
+    payload = json.loads(path.read_text(encoding='utf-8'))
+    blast = payload['double_blast']
+    rows, reports, missing = scan_upper_circuits(blast['rows'], download_limit=None)
+    if not reports and missing:
+        raise RuntimeError('NSE archives did not return any candidate reports')
+    blast.update(upper_circuit_rows=rows, circuit_days=reports, missing_circuit_days=missing)
+    ist = timezone(timedelta(hours=5, minutes=30))
+    payload['revision'] = datetime.now(ist).isoformat()
+    temporary = path.with_suffix('.tmp')
+    temporary.write_text(json.dumps(payload, separators=(',', ':')), encoding='utf-8')
+    temporary.replace(path)
+    with open('scan-status.json', 'w', encoding='utf-8') as status:
+        json.dump({key: payload[key] for key in ('revision', 'bar_end', 'coverage', 'intraday')}, status)
+    print(f'Upper circuit: {len(rows)} matching stocks, {missing} candidate reports pending')
+
+
 if __name__ == "__main__":
-    main()
+    import sys
+
+    if '--circuit-backfill' in sys.argv:
+        backfill_upper_circuits()
+    else:
+        main()

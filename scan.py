@@ -1169,6 +1169,87 @@ def compute_sector_rankings(
 
 
 # ---------------- MAIN PIPELINE ----------------
+def scan_upper_circuits(blast_rows):
+    from concurrent.futures import ThreadPoolExecutor
+    from decimal import Decimal, InvalidOperation
+    import csv
+    import zipfile
+
+    # Only download NSE reports for dates that can form a near-20% closing streak.
+    candidates = {}
+    for row in blast_rows:
+        for streak in row['streaks']:
+            for first, second in zip(streak, streak[1:]):
+                if all(18 <= gain <= 22 for _, gain in (first, second)):
+                    for date, _ in (first, second):
+                        candidates.setdefault(date, set()).add(row['symbol'])
+
+    try:
+        with open('data.json', encoding='utf-8') as source:
+            cached = json.load(source).get('double_blast', {}).get('circuit_days', {})
+    except (OSError, ValueError):
+        cached = {}
+    reports = {date: cached[date] for date in candidates if date in cached}
+
+    def read_report(date):
+        day = datetime.strptime(date, '%Y-%m-%d').strftime('%d%m%y')
+        url = f'https://nsearchives.nseindia.com/archives/equities/bhavcopy/pr/PR{day}.zip'
+        try:
+            response = requests.get(url, timeout=15)
+            response.raise_for_status()
+            with zipfile.ZipFile(io.BytesIO(response.content)) as report:
+                def rows(prefix):
+                    name = next(name for name in report.namelist() if name.lower().startswith(prefix) and name.lower().endswith('.csv'))
+                    return list(csv.DictReader(io.StringIO(report.read(name).decode('latin-1'))))
+                upper = {(r['SYMBOL'].strip(), r['SERIES'].strip()) for r in rows('bh') if r['HIGH/LOW'].strip() == 'H'}
+                hits = {}
+                for row in rows('pd'):
+                    key = (row['SYMBOL'].strip(), row['SERIES'].strip())
+                    if key not in upper or row['MKT'].strip() != 'N':
+                        continue
+                    try:
+                        previous = Decimal(row['PREV_CL_PR'].strip())
+                        close = Decimal(row['CLOSE_PRICE'].strip())
+                        high = Decimal(row['HIGH_PRICE'].strip())
+                    except InvalidOperation:
+                        continue
+                    if previous <= 0 or close != high:
+                        continue
+                    gain = 100 * (close / previous - 1)
+                    # Historical tick rounding can put the recorded limit below 20%.
+                    if 18 <= gain <= 22 and abs(close - previous * Decimal('1.20')) <= Decimal('0.05'):
+                        hits[key[0]] = round(float(gain), 4)
+                return date, hits
+        except (requests.RequestException, OSError, zipfile.BadZipFile, StopIteration, KeyError):
+            return date, None
+
+    missing = sorted(set(candidates) - reports.keys())
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        for date, hits in pool.map(read_report, missing):
+            if hits is not None:
+                reports[date] = hits
+
+    circuit_rows = []
+    for row in blast_rows:
+        symbol = row['symbol']
+        streaks = []
+        for blast in row['streaks']:
+            streak = []
+            for date, gain in blast:
+                confirmed = reports.get(date, {}).get(symbol) if 18 <= gain <= 22 else None
+                if confirmed is not None:
+                    streak.append([date, confirmed])
+                else:
+                    if len(streak) >= 2:
+                        streaks.append(streak)
+                    streak = []
+            if len(streak) >= 2:
+                streaks.append(streak)
+        if streaks:
+            circuit_rows.append(dict(symbol=symbol, name=row['name'], streaks=streaks))
+    return circuit_rows, reports, len(candidates) - len(reports)
+
+
 def main():
     import sys
     from collections import Counter
@@ -1517,8 +1598,10 @@ def main():
         if streaks:
             double_blast.append(dict(symbol=symbol, name=symbol_map[symbol], streaks=streaks))
 
+    circuit_rows, circuit_days, missing_circuit_days = scan_upper_circuits(double_blast)
     payload = {
-        'double_blast': dict(rows=double_blast, covered=sum(end >= blast_start for end in blast_covered.values()),
+        'double_blast': dict(rows=double_blast, upper_circuit_rows=circuit_rows,
+                             circuit_days=circuit_days, missing_circuit_days=missing_circuit_days, covered=sum(end >= blast_start for end in blast_covered.values()),
                              as_of=completed_through.date().isoformat()),
         'breadth': breadth,
         'market_caps': caps, 'shake_results': shakes, 'breakout_results': breakouts,

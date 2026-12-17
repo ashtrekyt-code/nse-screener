@@ -1334,14 +1334,30 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
     <section class="fund-panel hidden" id="blastPanel" aria-labelledby="blastTitle">
       <div class="fund-card">
         <h2 id="blastTitle" class="fund-title">Double Blast</h2>
-        <p class="fund-note">Daily adjusted close gains of at least 12% on two or more consecutive NSE sessions since 1 January 2020.</p>
+        <p class="fund-note" id="blastRule"></p>
         <p class="fund-note" id="blastSummary" aria-live="polite"></p>
       </div>
       <div class="filter-bar">
+        <select id="blastSection" aria-label="Double Blast section">
+          <option value="all">12%+ streaks</option>
+          <option value="circuit">20% Upper Circuit</option>
+        </select>
+        <select id="blastCap" aria-label="Market cap filter">
+          <option value="all">All market caps</option>
+          <option value="under">Under ₹500 Cr</option>
+          <option value="over">₹500 Cr and above</option>
+        </select>
+        <select id="blastSort" aria-label="Sort Double Blast stocks">
+          <option value="most">Most instances first</option>
+          <option value="fewest">Fewest instances first</option>
+          <option value="largest">Largest market cap first</option>
+          <option value="smallest">Smallest market cap first</option>
+          <option value="symbol">Symbol A–Z</option>
+        </select>
         <input type="search" id="blastSearch" placeholder="Symbol or company" aria-label="Search Double Blast stocks" />
         <button type="button" id="blastCsv" class="icon-btn" disabled>Download all streaks CSV</button>
       </div>
-      <div class="fund-tbl-wrap"><table class="fund-tbl"><thead><tr><th>Stock</th><th>Streaks</th><th>Longest</th><th>Latest streak</th><th>Daily gains</th></tr></thead><tbody id="blastRows"></tbody></table></div>
+      <div class="fund-tbl-wrap"><table class="fund-tbl"><thead><tr><th>Stock</th><th>Market cap</th><th>Instances</th><th>Longest</th><th>Latest streak</th><th>Daily gains</th></tr></thead><tbody id="blastRows"></tbody></table></div>
     </section>
     <section class="fund-panel hidden" id="fundPanel">
       <div class="fund-search-wrap">
@@ -3200,18 +3216,73 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
     let blastData = null;
     const blastSearch = document.getElementById('blastSearch');
     const blastCsv = document.getElementById('blastCsv');
+    const blastSection = document.getElementById('blastSection');
+    const blastCap = document.getElementById('blastCap');
+    const blastSort = document.getElementById('blastSort');
+    const blastExtraCaps = new Map();
+    const blastPendingCaps = new Set();
+    function blastMarketCap(symbol) {
+      return capValues.get(symbol) ?? blastExtraCaps.get(symbol);
+    }
+    function blastSectionRows() {
+      return blastSection.value === 'circuit' ? blastData?.upper_circuit_rows : blastData?.rows;
+    }
+    async function fillBlastCaps(symbols) {
+      for (const symbol of symbols) blastPendingCaps.add(symbol);
+      const known = new Set((await loadFundIndex()).filter(row => row.has).map(row => row.s));
+      for (let offset = 0; offset < symbols.length; offset += 48) {
+        await Promise.all(symbols.slice(offset, offset + 48).map(async symbol => {
+          const report = known.has(symbol) ? await chartReport(symbol) : null;
+          const raw = report?.ratios_top?.find(([key]) => /market cap/i.test(key))?.[1];
+          blastExtraCaps.set(symbol, fNum(raw));
+          blastPendingCaps.delete(symbol);
+        }));
+      }
+      if (activeMode === 'BLAST') renderDoubleBlast();
+    }
     function renderDoubleBlast() {
       const summary = document.getElementById('blastSummary');
       const body = document.getElementById('blastRows');
-      if (!blastData) {
-        summary.textContent = 'Waiting for the first historical scan.';
+      const circuit = blastSection.value === 'circuit';
+      document.getElementById('blastRule').textContent = circuit
+        ? 'Two or more consecutive closes at the 20% upper band since 2020, checked against NSE upper-band hit reports.'
+        : 'Daily adjusted close gains of at least 12% on two or more consecutive NSE sessions since 1 January 2020.';
+      const rows = blastSectionRows();
+      if (!rows) {
+        body.replaceChildren();
+        blastCsv.disabled = true;
+        summary.textContent = circuit ? 'Waiting for the first NSE upper-circuit scan.' : 'Waiting for the first historical scan.';
         return;
       }
       const query = blastSearch.value.trim().toUpperCase();
-      const matches = blastData.rows.filter(row => (row.symbol + ' ' + row.name).toUpperCase().includes(query));
-      const totalStreaks = blastData.rows.reduce((total, row) => total + row.streaks.length, 0);
-      summary.textContent = matches.length + ' of ' + blastData.rows.length + ' matching stocks · ' + totalStreaks + ' streaks · ' + blastData.covered + ' symbols with usable history · Through ' + blastData.as_of;
-      blastCsv.disabled = !blastData.rows.length;
+      const searched = rows.filter(row => (row.symbol + ' ' + row.name).toUpperCase().includes(query));
+      const capFilter = blastCap.value;
+      const sort = blastSort.value;
+      const needsCap = capFilter !== 'all' || sort === 'largest' || sort === 'smallest';
+      const pending = searched.map(row => row.symbol).filter(symbol =>
+        needsCap && blastMarketCap(symbol) == null && !blastExtraCaps.has(symbol) && !blastPendingCaps.has(symbol));
+      if (pending.length) fillBlastCaps(pending).catch(console.error);
+      const matches = searched.filter(row => {
+        const cap = blastMarketCap(row.symbol);
+        return capFilter === 'all' || (cap > 0 && (capFilter === 'under' ? cap < 500 : cap >= 500));
+      });
+      matches.sort((a, b) => {
+        let order = 0;
+        if (sort === 'most' || sort === 'fewest') {
+          order = (a.streaks.length - b.streaks.length) * (sort === 'most' ? -1 : 1);
+        } else if (sort === 'largest' || sort === 'smallest') {
+          const first = blastMarketCap(a.symbol), second = blastMarketCap(b.symbol);
+          order = first > 0 && second > 0 ? (first - second) * (sort === 'largest' ? -1 : 1) : Number(!(first > 0)) - Number(!(second > 0));
+        }
+        return order || a.symbol.localeCompare(b.symbol);
+      });
+      const totalStreaks = matches.reduce((total, row) => total + row.streaks.length, 0);
+      const missing = circuit && blastData.missing_circuit_days;
+      const unknown = searched.filter(row => !(blastMarketCap(row.symbol) > 0)).length;
+      summary.textContent = matches.length + ' of ' + rows.length + ' stocks · ' + totalStreaks + ' instances · Through ' + blastData.as_of
+        + (missing ? ' · ' + missing + ' candidate sessions awaiting NSE reports' : '')
+        + (needsCap && searched.some(row => blastPendingCaps.has(row.symbol)) ? ' · Loading market caps' : needsCap && unknown ? ' · ' + unknown + ' market caps unavailable' : '');
+      blastCsv.disabled = !rows.length;
       body.replaceChildren();
       const fragment = document.createDocumentFragment();
       for (const row of matches) {
@@ -3227,6 +3298,8 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
         stock.append(chart, ' ' + row.name);
         tr.append(stock);
         const latest = row.streaks.at(-1);
+        const cap = blastMarketCap(row.symbol);
+        tr.insertCell().textContent = cap > 0 ? '₹' + cap.toLocaleString('en-IN', {maximumFractionDigits: 2}) + ' Cr' : '—';
         tr.insertCell().textContent = row.streaks.length;
         tr.insertCell().textContent = Math.max(...row.streaks.map(streak => streak.length)) + ' sessions';
         tr.insertCell().textContent = latest[0][0] + ' to ' + latest.at(-1)[0];
@@ -3244,16 +3317,17 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
       }
       if (!matches.length) {
         const cell = fragment.appendChild(document.createElement('tr')).insertCell();
-        cell.colSpan = 5;
+        cell.colSpan = 6;
         cell.textContent = 'No stocks match.';
       }
       body.append(fragment);
     }
     blastSearch.addEventListener('input', renderDoubleBlast);
+    for (const control of [blastSection, blastCap, blastSort]) control.addEventListener('change', renderDoubleBlast);
     blastCsv.addEventListener('click', () => {
       const quote = value => '"' + String(value).replaceAll('"', '""') + '"';
       const lines = ['Symbol,Company,Streak start,Streak end,Streak sessions,Session,Gain percent'];
-      for (const row of blastData.rows) {
+      for (const row of blastSectionRows()) {
         for (const streak of row.streaks) {
           for (const [date, gain] of streak) {
             lines.push([row.symbol, row.name, streak[0][0], streak.at(-1)[0], streak.length, date, gain].map(quote).join(','));
@@ -3262,7 +3336,7 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
       }
       const link = document.createElement('a');
       link.href = URL.createObjectURL(new Blob([lines.join('\r\n')], {type:'text/csv;charset=utf-8'}));
-      link.download = 'double-blast-' + blastData.as_of + '.csv';
+      link.download = (blastSection.value === 'circuit' ? 'double-blast-upper-circuit-' : 'double-blast-') + blastData.as_of + '.csv';
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     });

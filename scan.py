@@ -1189,6 +1189,12 @@ def scan_upper_circuits(blast_rows, download_limit):
             cached = json.load(source).get('double_blast', {}).get('circuit_days', {})
     except (OSError, ValueError):
         cached = {}
+    # Bootstrap from NSE reports verified outside the scan runner when its archive requests fail.
+    try:
+        with open('circuit-history.json', encoding='utf-8') as source:
+            cached = {**json.load(source), **cached}
+    except FileNotFoundError:
+        pass
     reports = {date: cached[date] for date in candidates if date in cached}
 
     def read_report(date):
@@ -1648,7 +1654,7 @@ def backfill_upper_circuits():
     path = Path('data.json')
     payload = json.loads(path.read_text(encoding='utf-8'))
     blast = payload['double_blast']
-    rows, reports, missing = scan_upper_circuits(blast['rows'], download_limit=None)
+    rows, reports, missing = scan_upper_circuits(blast['rows'], download_limit=24 if Path('circuit-history.json').is_file() else None)
     if not reports and missing:
         raise RuntimeError('NSE archives did not return any candidate reports')
     blast.update(upper_circuit_rows=rows, circuit_days=reports, missing_circuit_days=missing)

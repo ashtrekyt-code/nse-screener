@@ -1357,8 +1357,17 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
         <input type="search" id="blastSearch" placeholder="Symbol or company" aria-label="Search Double Blast stocks" />
         <button type="button" id="blastCsv" class="icon-btn" disabled>Download all streaks CSV</button>
       </div>
-      <div class="fund-tbl-wrap"><table class="fund-tbl"><thead><tr><th>Stock</th><th>Market cap</th><th>Instances</th><th>Longest</th><th>Latest streak</th><th>Daily gains</th></tr></thead><tbody id="blastRows"></tbody></table></div>
+      <div class="fund-tbl-wrap"><table class="fund-tbl"><thead><tr><th>Stock</th><th>Market cap</th><th>Instances</th><th>Longest</th><th>Latest streak</th><th>Latest scan setups</th><th>Daily gains</th></tr></thead><tbody id="blastRows"></tbody></table></div>
     </section>
+    <dialog id="blastChartDialog" aria-labelledby="blastChartTitle" style="margin:auto;width:min(920px,95vw);max-height:90vh;background:var(--surface);color:var(--text)">
+      <div class="fund-card">
+        <div class="filter-bar" style="justify-content:space-between;margin-bottom:12px">
+          <h2 class="fund-title" id="blastChartTitle"></h2>
+          <form method="dialog"><button class="icon-btn" autofocus>Close chart</button></form>
+        </div>
+        <div id="blastChartBody"></div>
+      </div>
+    </dialog>
     <section class="fund-panel hidden" id="fundPanel">
       <div class="fund-search-wrap">
         <input type="search" id="fundSearch" placeholder="Search any company or NSE symbol, e.g. TAC, Sasken, Quick Heal…" autocomplete="off" spellcheck="false" />
@@ -3240,6 +3249,39 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
       }
       if (activeMode === 'BLAST') renderDoubleBlast();
     }
+    const blastDialog = document.getElementById('blastChartDialog');
+    const blastChartBody = document.getElementById('blastChartBody');
+    blastDialog.addEventListener('close', () => blastChartBody.replaceChildren());
+    blastDialog.addEventListener('click', event => {
+      if (event.target.closest('[data-fund]')) blastDialog.close();
+    });
+    function doubleBlastSetups() {
+      const setups = new Map();
+      function add(mode, row, label) {
+        if (!setups.has(row.symbol)) setups.set(row.symbol, []);
+        setups.get(row.symbol).push({mode, row, label});
+      }
+      const groups = [
+        ['VF', vfRows, 'Volume Footprint'], ['VCP', vcpRows, 'VCP'],
+        ['HTF', htfRows, 'High Tight Flag'], ['EP', epRows, 'Episodic Pivot'],
+        ['HR', hrRows, 'Horizontal Resistance'], ['TR', trRows, 'Tight Range']
+      ];
+      for (const [mode, rows, label] of groups) {
+        for (const row of rows) add(mode, row, label);
+      }
+      for (const row of boRows) {
+        for (const [kind, level] of Object.entries(row.setups)) {
+          add('BO', {...row, kind, bo: level}, boTypes[kind][0]);
+        }
+      }
+      for (const row of shRows) {
+        for (const [period, ma] of Object.entries(row.levels)) {
+          const maLabel = period + (period === '150' ? ' DMA' : ' EMA');
+          add('SH', {...row, ma, maLabel}, maLabel + ' Shakeout');
+        }
+      }
+      return setups;
+    }
     function renderDoubleBlast() {
       const summary = document.getElementById('blastSummary');
       const body = document.getElementById('blastRows');
@@ -3285,6 +3327,7 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
       blastCsv.disabled = !rows.length;
       body.replaceChildren();
       const fragment = document.createDocumentFragment();
+      const setups = doubleBlastSetups();
       for (const row of matches) {
         const tr = document.createElement('tr');
         const stock = document.createElement('th');
@@ -3303,6 +3346,22 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
         tr.insertCell().textContent = row.streaks.length;
         tr.insertCell().textContent = Math.max(...row.streaks.map(streak => streak.length)) + ' sessions';
         tr.insertCell().textContent = latest[0][0] + ' to ' + latest.at(-1)[0];
+        const setupCell = tr.insertCell();
+        const currentSetups = setups.get(row.symbol) || [];
+        if (!currentSetups.length) setupCell.textContent = '—';
+        for (const setup of currentSetups) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'icon-btn';
+          button.textContent = setup.label;
+          button.setAttribute('aria-label', 'Open ' + row.symbol + ' ' + setup.label + ' chart');
+          button.addEventListener('click', () => {
+            document.getElementById('blastChartTitle').textContent = row.symbol + ' · ' + setup.label;
+            blastDialog.showModal();
+            blastChartBody.replaceChildren(buildCardForMode(setup.row, setup.mode));
+          });
+          setupCell.append(button, ' ');
+        }
         const details = document.createElement('details');
         const heading = document.createElement('summary');
         heading.textContent = 'View all streaks';
@@ -3317,7 +3376,7 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
       }
       if (!matches.length) {
         const cell = fragment.appendChild(document.createElement('tr')).insertCell();
-        cell.colSpan = 6;
+        cell.colSpan = 7;
         cell.textContent = 'No stocks match.';
       }
       body.append(fragment);

@@ -2545,6 +2545,32 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       return wrap;
     }
 
+    function sectorReadings(sec) {
+      const readings = sec.group_readings;
+      if (!readings) return '';
+      const chip = (label, state, detail, help, tone = '') =>
+        '<span class="sec-ret-chip ' + tone + '" title="' + fEsc(help) + '">' +
+        fEsc(label + ' · ' + state + ' · ' + detail) + '</span>';
+      const signed = value => (value >= 0 ? '+' : '') + value.toFixed(2);
+      const parts = [];
+      if (readings.adr_pct != null) {
+        const trend = readings.adr_trend === 'Stable' ? '' : ' · ' + readings.adr_trend;
+        parts.push(chip('ADR', readings.adr_level + trend, readings.adr_pct.toFixed(2) + '%',
+          'Median 20-session average daily range across ranked stocks. High starts at 3%. Improving or weakening requires a change greater than 10% versus the prior 20 sessions. Prior ADR ' + readings.adr_previous_pct.toFixed(2) + '%.'));
+      }
+      if (readings.liquidity_cr != null) {
+        parts.push(chip('Liquidity', readings.liquidity_level, '₹' + fmtCompact(readings.liquidity_cr) + ' Cr/day',
+          'Median 20-session average daily traded value per ranked stock. High starts at ₹5 crore per day.'));
+      }
+      if (readings.strength_phase) {
+        const phase = readings.strength_phase;
+        parts.push(chip('Strength', phase, signed(readings.relative_return_pp) + ' pp vs universe',
+          'RRG-style reading using the median 21-session return versus the ranked NSE stock universe and its change since five sessions ago. Relative momentum ' + signed(readings.relative_momentum_pp) + ' percentage points.',
+          phase === 'Leading' || phase === 'Improving' ? 'up' : 'down'));
+      }
+      return '<div class="sec-ret-row" aria-label="Group readings">' + parts.join('') + '</div>';
+    }
+
     function buildSectorCard(sec) {
       const card = document.createElement("article");
       const isExpanded = expandedSectors.has(sec.sector);
@@ -2599,6 +2625,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
               ${deltaHtml}
               <span class="sec-tenure">${sec.tenure || ""}</span>
             </div>
+            ${sectorReadings(sec)}
             <div class="sec-metrics-row">
               <span><strong>${sec.leaders_count}/${sec.count}</strong> momentum leaders (RS≥80)</span>
               <span class="sec-sep">·</span>

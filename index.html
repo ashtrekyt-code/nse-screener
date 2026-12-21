@@ -1090,8 +1090,16 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
 
       <!-- 2. VCP Filter Bar -->
       <div class="filter-bar hidden" id="vcpBar">
+        <div style="flex-basis:100%;font-size:13px;line-height:1.55">
+          <strong>Minervini VCP</strong> · <span id="vcpState"></span>
+          <details><summary style="cursor:pointer">How stocks qualify</summary>
+            <b>Stage 2</b> · Price above the 50, 150 and 200-day averages, stacked in that order. The 200-day average is higher than 21 sessions ago. Price is ≥30% above the 52-week low and within 25% of the high. Weighted NSE RS ≥70, independent of the global RS period.<br>
+            <b>Pattern rules for this screener</b> · Prior advance ≥30%. Two to six pullbacks with higher lows. First dip 10–35%, each next dip at most 72% as deep, final dip ≤5.5%. Final pullback volume is lower than the preceding one and at least 25% below the first.<br>
+            <b>Pivot</b> · Last swing high. The last five completed sessions span ≤6% and average ≤70% of the preceding 50 sessions’ volume. Ready within 2% below the pivot. A breakout needs ≥1.5× volume and must hold above the pivot for every close since the break, up to five sessions.
+          </details>
+        </div>
         <div class="segmented" id="vcpStatusTabs">
-          <button class="seg-btn active" data-status="ALL">All VCP <span class="seg-cnt" id="vcp-all"></span></button>
+          <button class="seg-btn active" data-status="ALL">All setups <span class="seg-cnt" id="vcp-all"></span></button>
           <button class="seg-btn" data-status="PIVOT_READY">Pivot Ready <span class="seg-cnt" id="vcp-pr"></span></button>
           <button class="seg-btn" data-status="FORMING">Forming <span class="seg-cnt" id="vcp-fm"></span></button>
           <button class="seg-btn" data-status="BREAKOUT">VCP Breakout <span class="seg-cnt" id="vcp-bo"></span></button>
@@ -1110,14 +1118,14 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
           <option value="3">3T+</option>
         </select>
         <select id="vcpTightFilter">
-          <option value="10">Tightness: Any (&lt; 10%)</option>
-          <option value="7">Tightness: ≤ 7%</option>
-          <option value="5">Tightness: ≤ 5%</option>
+          <option value="5.5">Final dip ≤5.5%</option>
+          <option value="4">Final dip ≤4%</option>
+          <option value="3">Final dip ≤3%</option>
         </select>
         <select id="vcpDryFilter">
-          <option value="1">Vol Dry: Any</option>
-          <option value="0.8">Vol Dry: ≤ 0.8× 50D</option>
-          <option value="0.65">Vol Dry: ≤ 0.65× 50D</option>
+          <option value="0.70">Volume ≤0.70×</option>
+          <option value="0.50">Volume ≤0.50×</option>
+          <option value="0.35">Volume ≤0.35×</option>
         </select>
         <select id="vcpSortFilter">
           <option value="status">Sort: Stage & RS</option>
@@ -1887,7 +1895,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
             ctx.rect(padLeft, priceTop, W - padLeft - padRight, priceBottom - priceTop);
             ctx.clip();
             ctx.beginPath();
-            ctx.moveTo(xOf(dateToIdx.get(row.base_start)), yOf(row.line_start));
+            ctx.moveTo(xOf(dateToIdx.get(row.pivot_date || row.base_start)), yOf(row.pivot));
             ctx.lineTo(dateToIdx.has(endDate) ? xOf(dateToIdx.get(endDate)) : W - padRight, rY);
           } else {
             ctx.moveTo(lineStart, rY);
@@ -2043,8 +2051,8 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
 
             ctx.beginPath();
             ctx.moveTo(px, py);
-            ctx.quadraticCurveTo((px + tx) / 2, ty, tx, ty);
-            ctx.quadraticCurveTo((tx + endX) / 2, ty, endX, endY);
+            ctx.lineTo(tx, ty);
+            ctx.lineTo(endX, endY);
             ctx.stroke();
 
             ctx.fillStyle = curveColor;
@@ -2052,7 +2060,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
             ctx.arc(tx, ty, 2.5, 0, Math.PI * 2);
             ctx.fill();
             ctx.textBaseline = "top";
-            ctx.fillText(`-${con.depth}%`, tx, Math.min(priceBottom - 11, ty + 4));
+            ctx.fillText(`T${idxC+1} −${con.depth}%`, tx, Math.min(priceBottom - 11, ty + 4));
           });
           ctx.restore();
         }
@@ -2374,11 +2382,11 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       const dSign = row.dist_pivot_pct > 0 ? "+" : "";
       const kpis = `
         <div class="kpi"><div class="kpi-k">Contractions</div><div class="kpi-v">${seqD}</div></div>
-        <div class="kpi"><div class="kpi-k">Base lengths</div><div class="kpi-v">${seqT}</div></div>
-        <div class="kpi"><div class="kpi-k">Vol Dry-Up</div><div class="kpi-v up">${row.vol_dry_ratio}× 50D</div></div>
+        <div class="kpi"><div class="kpi-k">Pullback days</div><div class="kpi-v">${seqT}</div></div>
+        <div class="kpi"><div class="kpi-k">Volume 5D / prior 50D</div><div class="kpi-v up">${row.vol_dry_ratio}× 50D</div></div>
         <div class="kpi"><div class="kpi-k">Pivot</div><div class="kpi-v">₹${fmtCompact(row.pivot)} <span class="${row.dist_pivot_pct >= 0 ? "up" : ""}">(${dSign}${row.dist_pivot_pct}%)</span></div></div>
       `;
-      const foot = `<span>Prior <strong class="up">+${row.prior_uptrend_pct}%</strong></span><span>·</span><span>52WH <strong>${row.from_52w_high_pct}%</strong></span><span>·</span><span>200SMA ↑${row.sma200_up_months}m</span>`;
+      const foot = `<span>Stage 2 · 8/8</span><span>Prior +${row.prior_uptrend_pct}%</span><span>52W high ${row.from_52w_high_pct}%</span><span>200 SMA rising ${row.sma200_up_months}m</span>`;
       return buildCardShell(row, `accent-${row.status}`, chips, kpis, foot, "VCP");
     }
 
@@ -3236,7 +3244,7 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
         r.rs_rating = key ? (r.rs_p?.[key] ?? null) : r.rs_default;
         return (r.rs_rating ?? 0) >= min;
       });
-      vfRows = pick(scanRows.vf); vcpRows = pick(scanRows.vcp, rsMin.VCP); htfRows = pick(scanRows.htf);
+      vfRows = pick(scanRows.vf); vcpRows = scanRows.vcp; htfRows = pick(scanRows.htf);
       epRows = pick(scanRows.ep); hrRows = pick(scanRows.hr, rsMin.HR); trRows = pick(scanRows.tr, rsMin.TR);
       bpRows = pick(scanRows.bp); pick(shRows); pick(boRows);
       Object.entries({ vf: vfRows, vcp: vcpRows, htf: htfRows, ep: epRows, hr: hrRows, tr: trRows, bp: bpRows })
@@ -3446,7 +3454,10 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
       shRows=data.shake_results||[]; shLive=!!data.intraday;
       document.getElementById('m-sh').textContent=shRows.length;
       vfRows = data.results || [];
-      vcpRows = data.vcp_results || [];
+      vcpRows = (data.vcp_results || []).filter(r => r.vcp_model === "minervini-1" && r.rs_rating >= 70);
+      document.getElementById("vcpState").textContent = data.vcp_model !== "minervini-1"
+        ? "Awaiting the first scan with the new rules. Older results are hidden."
+        : "Stage 2 · Weighted NSE RS ≥70 · 2–6 contractions · Final dip ≤5.5% · Volume dry-up";
       htfRows = data.htf_results || [];
       epRows = data.ep_results || [];
       hrRows = data.hr_results || [];

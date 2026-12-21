@@ -291,12 +291,12 @@ def stage_two(df):
     return m50, m150, m200, months, low, high
 
 
-def vcp_waves(h, l, c, v, start, end):
+def vcp_waves(h, l, c, v, start, end, developing=False):
     """Walk forward through rallies and selloffs. Never skip a confirmed leg."""
     peak = start
     waves = []
     while peak < end - 2:
-        trigger = .10 if not waves else min(.035, max(.018, waves[-1][2] * .28))
+        trigger = (.06 if developing else .10) if not waves else min(.035, max(.018, waves[-1][2] * .28))
         # Track the strongest rally high until a meaningful reversal.
         for i in range(peak+1, end):
             if l[i] <= h[peak]*(1-trigger):
@@ -311,15 +311,16 @@ def vcp_waves(h, l, c, v, start, end):
         for j in range(i+1, end):
             if l[j] < l[trough]:
                 trough = j
-            elif c[j] >= l[trough] + .65*(h[peak]-l[trough]):
+            elif c[j] >= l[trough] + (.50 if developing else .65)*(h[peak]-l[trough]):
                 break
         else:
             # Allow a partially recovered final leg only after a turn.
-            if trough >= end-1 or c[end-1] < (h[peak]+l[trough])*.5:
+            if not developing and (trough >= end-1 or c[end-1] < (h[peak]+l[trough])*.5):
                 return []
             j = end-1
         depth = float(1-l[trough]/h[peak])
-        if depth > .35 or j-peak < (8 if not waves else 3):
+        min_span = (4 if not waves else 2) if developing else (8 if not waves else 3)
+        if depth > .35 or j-peak < min_span:
             return []
         if waves:
             _, old_low, old_depth, _ = waves[-1]
@@ -333,7 +334,7 @@ def vcp_waves(h, l, c, v, start, end):
     return waves
 
 
-def minervini_base(h, l, c, v, end):
+def minervini_base(h, l, c, v, end, developing=False):
     """Completed sessions only. The pivot is the last swing high before the squeeze."""
     if end < 55 or min(l[end-55:end]) <= 0:
         return None
@@ -344,29 +345,31 @@ def minervini_base(h, l, c, v, end):
     range_ratio = float(max(h[end-5:end])/min(l[end-5:end]))
     if dry > 1.50 or range_ratio > 1.10:
         return None
-    for start in range(max(30, end-165), end-19):
+    min_base = 15 if developing else 20
+    for start in range(max(30, end-165), end-min_base+1):
         if h[start] < max(h[start-30:start+4]):
             continue
-        if max(h[start:end]) > h[start]*1.025 or c[end-1] < .90*h[start]:
+        if max(h[start:end]) > h[start]*1.025 or (not developing and c[end-1] < .90*h[start]):
             continue
         prior = float(h[start]/min(l[max(0,start-126):start])-1)
         if prior < .30:
             continue
-        waves = vcp_waves(h, l, c, v, start, end)
+        waves = vcp_waves(h, l, c, v, start, end, developing)
         if len(waves) < 2:
             continue
         p, t, depth, volume = waves[-1]
         pivot = float(h[p])
-        if not (4 <= end-p <= 20 and depth <= .10 and .95*pivot <= c[end-1] <= pivot):
+        min_days, max_days, floor = (3, 35, .90) if developing else (4, 20, .95)
+        if not (min_days <= end-p <= max_days and depth <= .10 and floor*pivot <= c[end-1] <= pivot):
             continue
         if pivot < .95*max(h[start:end]) or max(c[p+1:end]) > pivot:
             continue
         # No loose second selloff hiding inside the final recovery.
-        if min(l[t:end]) < l[t] or c[end-1] < (pivot+l[t])/2:
+        if min(l[t:end]) < l[t] or (not developing and c[end-1] < (pivot+l[t])/2):
             continue
         # Quality is separate from the current price stage. All dips must shrink.
         grade = 'Developing'
-        if (depth <= .055 and range_ratio <= 1.06 and dry <= .70
+        if (not developing and depth <= .055 and range_ratio <= 1.06 and dry <= .70
                 and volume <= .75*waves[0][3] and volume <= waves[-2][3]):
             grade = 'Classic'
             if len(waves) >= 3 and depth <= .04 and dry <= .50:
@@ -397,10 +400,16 @@ def analyze_vcp(symbol, name, df, partial=False):
             breakout, end = e, e
             break
     else:
-        base = minervini_base(h, l, c, v, end)
-        if not base:
-            return None
-        if partial and (l[-1] < l[base[0][-1][1]] or not .95*base[1] <= c[-1] <= base[1]):
+        # Preserve the original grades and breakout checks. Only broaden the watchlist.
+        for developing in (False, True):
+            base = minervini_base(h, l, c, v, end, developing)
+            if not base:
+                continue
+            floor = .90 if developing else .95
+            if partial and (l[-1] < l[base[0][-1][1]] or not floor*base[1] <= c[-1] <= base[1]):
+                continue
+            break
+        else:
             return None
     waves, pivot, prior, dry, grade = base
     start = waves[0][0]

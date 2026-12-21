@@ -323,7 +323,7 @@ def vcp_waves(h, l, c, v, start, end):
             return []
         if waves:
             _, old_low, old_depth, _ = waves[-1]
-            if depth > .72*old_depth or l[trough] <= l[old_low]:
+            if depth >= old_depth or l[trough] <= l[old_low]:
                 return []
         sell_vol = float(np.median(v[peak+1:trough+1]))
         waves.append((peak, trough, depth, sell_vol))
@@ -341,7 +341,8 @@ def minervini_base(h, l, c, v, end):
     if typical <= 0:
         return None
     dry = float(np.mean(v[end-5:end]))/typical
-    if dry > .70 or max(h[end-5:end])/min(l[end-5:end]) > 1.06:
+    range_ratio = float(max(h[end-5:end])/min(l[end-5:end]))
+    if dry > 1.50 or range_ratio > 1.10:
         return None
     for start in range(max(30, end-165), end-19):
         if h[start] < max(h[start-30:start+4]):
@@ -356,16 +357,21 @@ def minervini_base(h, l, c, v, end):
             continue
         p, t, depth, volume = waves[-1]
         pivot = float(h[p])
-        if not (4 <= end-p <= 20 and depth <= .055 and .95*pivot <= c[end-1] <= pivot):
+        if not (4 <= end-p <= 20 and depth <= .10 and .95*pivot <= c[end-1] <= pivot):
             continue
         if pivot < .95*max(h[start:end]) or max(c[p+1:end]) > pivot:
             continue
         # No loose second selloff hiding inside the final recovery.
         if min(l[t:end]) < l[t] or c[end-1] < (pivot+l[t])/2:
             continue
-        if volume > .75*waves[0][3] or volume > waves[-2][3]:
-            continue
-        return waves, pivot, prior, dry
+        # Quality is separate from the current price stage. All dips must shrink.
+        grade = 'Developing'
+        if (depth <= .055 and range_ratio <= 1.06 and dry <= .70
+                and volume <= .75*waves[0][3] and volume <= waves[-2][3]):
+            grade = 'Classic'
+            if len(waves) >= 3 and depth <= .04 and dry <= .50:
+                grade = 'Textbook'
+        return waves, pivot, prior, dry, grade
     return None
 
 
@@ -396,7 +402,7 @@ def analyze_vcp(symbol, name, df, partial=False):
             return None
         if partial and (l[-1] < l[base[0][-1][1]] or not .95*base[1] <= c[-1] <= base[1]):
             return None
-    waves, pivot, prior, dry = base
+    waves, pivot, prior, dry, grade = base
     start = waves[0][0]
     status = "BREAKOUT" if breakout is not None else ("PIVOT_READY" if c[-1] >= pivot*.98 else "FORMING")
     def date(i):
@@ -405,7 +411,7 @@ def analyze_vcp(symbol, name, df, partial=False):
                  t_price=round(float(l[t]),2), depth=round(d*100,2), days=t-p,
                  sell_volume=round(vol)) for p,t,d,vol in waves]
     return dict(symbol=symbol, name=name, status=status, vcp_model="minervini-1",
-                textbook=len(waves)>=3 and waves[-1][2]<=.04 and dry<=.5,
+                vcp_grade=grade, textbook=(grade == 'Textbook'),
                 breakout_date=date(breakout) if breakout is not None else None,
                 ltp=round(float(c[-1]),2), day_chg_pct=latest_day_change(df),
                 pivot=round(pivot,2), line_start=round(pivot,2), pivot_date=legs[-1]["p_date"],
@@ -1471,7 +1477,8 @@ def main():
 
     st_rank = {"BREAKOUT": 0, "PIVOT_READY": 1, "FORMING": 2}
     vcp_res = [r for r in enrich(vcp_cand) if rs_ratings.get(r["symbol"], 0) >= VCP_MIN_RS]
-    vcp_res.sort(key=lambda r: (st_rank[r["status"]], 0 if r.get("textbook") else 1, -r["rs_rating"], r["final_depth"]))
+    grade_rank = {'Textbook': 0, 'Classic': 1, 'Developing': 2}
+    vcp_res.sort(key=lambda r: (st_rank[r["status"]], grade_rank[r['vcp_grade']], -r["rs_rating"], r["final_depth"]))
 
     htf_res = enrich(htf_res)
     htf_res.sort(key=lambda r: (st_rank[r["status"]], 0 if r.get("textbook") else 1, -r["pole_gain_pct"]))
@@ -1608,7 +1615,7 @@ def main():
         "scanned_count": sum(ends.values()), "universe_count": len(symbols),
         "rs_universe_count": len(rs_scores),
         "match_count": len(vf_res),
-        "vcp_model": "minervini-1", "vcp_count": len(vcp_res),
+        "vcp_model": "minervini-1", "vcp_grades": True, "vcp_count": len(vcp_res),
         "htf_count": len(htf_res),
         "ep_count": len(ep_res),
         "hr_count": len(hr_res),

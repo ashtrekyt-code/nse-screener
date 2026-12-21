@@ -4,7 +4,7 @@ NSE 7-in-1 Market Tape Scanner (Compact Edition)
 Scans NSE EQ equities via Yahoo Finance and writes `data.json` for `index.html`:
   1. Volume Footprint (21D HVE / HV52W / HVQ)
   2. VCP (Stage 2 Trend Template + Progressive Contractions + Volume Dry-Up)
-  3. High Tight Flag (Explosive >=75% pole + shallow <=25% flag + vol contraction)
+  3. High Tight Flag (Graded >=50% pole + shallow <=25% flag + vol contraction)
   4. Pradeep Bonde's Episodic Pivot (Catalyst expansion + >=2.8x vol + holding low)
   5. Horizontal Resistance (Multi-touch flat ceiling + higher-lows pressure)
   6. Tight Range (Daily ID/NR7, Weekly 3WT/IW, Monthly 2M/3M Tight)
@@ -35,9 +35,9 @@ MIN_TURNOVER_CR = 1.0
 
 VCP_MIN_RS = 70
 
-HTF_MIN_POLE_GAIN = 75.0
+HTF_MIN_POLE_GAIN = 50.0
 HTF_MAX_FLAG_DEPTH = 25.0
-HTF_MIN_FLAG_DAYS = 8
+HTF_MIN_FLAG_DAYS = 3
 HTF_MAX_FLAG_DAYS = 35
 
 EP_LOOKBACK_DAYS = 21
@@ -448,7 +448,7 @@ def analyze_htf(symbol: str, name: str, df: pd.DataFrame) -> dict | None:
         return None
 
     n = len(df)
-    s_start, s_end = max(0, n - HTF_MAX_FLAG_DAYS - 1), n - HTF_MIN_FLAG_DAYS + 1
+    s_start, s_end = max(0, n - HTF_MAX_FLAG_DAYS), n - HTF_MIN_FLAG_DAYS + 1
     if s_end <= s_start:
         return None
     peak_pos = int(df.index.get_loc(df.iloc[s_start:s_end]["High"].idxmax()))
@@ -460,7 +460,7 @@ def analyze_htf(symbol: str, name: str, df: pd.DataFrame) -> dict | None:
     pole_peak = float(df["High"].iloc[peak_pos])
     if len(flag_df) > 1 and float(flag_df["High"].iloc[1:].max()) > pole_peak * 1.10:
         return None
-    p_slice = df.iloc[max(0, peak_pos - 48) : max(1, peak_pos - 6)]
+    p_slice = df.iloc[max(0, peak_pos - 48) : max(1, peak_pos - 9)]
     if p_slice.empty:
         return None
     pole_low_pos = int(df.index.get_loc(p_slice["Low"].idxmin()))
@@ -482,6 +482,12 @@ def analyze_htf(symbol: str, name: str, df: pd.DataFrame) -> dict | None:
     if p_vol <= 0 or (f_vol / p_vol) > 0.90:
         return None
     vol_cr = f_vol / p_vol
+    # Count the peak session as day one. Assign the strongest qualifying grade.
+    grade = "Developing"
+    if pole_gain >= 75.0 and flag_days >= 5:
+        grade = "Classic"
+    if pole_gain >= 100.0 and flag_days >= 8 and flag_depth <= 20.0 and vol_cr <= 0.70:
+        grade = "Textbook"
 
     dist_piv = ((c_now - pole_peak) / pole_peak) * 100.0
     if not (-16.0 <= dist_piv <= 8.0):
@@ -493,7 +499,7 @@ def analyze_htf(symbol: str, name: str, df: pd.DataFrame) -> dict | None:
 
     return {
         "symbol": symbol, "name": name, "status": status,
-        "textbook": bool(pole_gain >= 100.0 and flag_depth <= 20.0 and vol_cr <= 0.70),
+        "htf_grade": grade, "textbook": grade == "Textbook",
         "ltp": round(c_now, 2), "day_chg_pct": latest_day_change(df),
         "pivot": round(pole_peak, 2), "dist_pivot_pct": round(dist_piv, 2),
         "pole_gain_pct": round(pole_gain, 1), "pole_days": int(pole_days),
@@ -1625,7 +1631,7 @@ def main():
         "rs_universe_count": len(rs_scores),
         "match_count": len(vf_res),
         "vcp_model": "minervini-1", "vcp_grades": True, "vcp_count": len(vcp_res),
-        "htf_count": len(htf_res),
+        "htf_grades": True, "htf_count": len(htf_res),
         "ep_count": len(ep_res),
         "hr_count": len(hr_res),
         "tr_count": len(tr_res),

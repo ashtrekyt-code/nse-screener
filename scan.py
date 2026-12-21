@@ -6,7 +6,7 @@ Scans NSE EQ equities via Yahoo Finance and writes `data.json` for `index.html`:
   2. VCP (Stage 2 Trend Template + Progressive Contractions + Volume Dry-Up)
   3. High Tight Flag (Graded >=50% pole + shallow <=25% flag + vol contraction)
   4. Pradeep Bonde's Episodic Pivot (Catalyst expansion + >=2.8x vol + holding low)
-  5. Horizontal Resistance (Multi-touch flat ceiling + higher-lows pressure)
+  5. Breakouts (multi-year horizontal ceilings + descending trendline breaks)
   6. Tight Range (Daily ID/NR7, Weekly 3WT/IW, Monthly 2M/3M Tight)
   7. Top Sectors (Screener.in /market/ industry map + strength, breadth & rank history)
   8. Burst Power (count of 5-10% / 10-19% / 19%+ close-to-close thrusts over a lookback, weighted into one score)
@@ -46,8 +46,8 @@ EP_MIN_GAP_PCT = 4.0
 EP_MIN_VOL_MULT = 2.8
 EP_MIN_TURNOVER_CR = 3.0
 
-HR_LOOKBACK_DAYS = 140
-HR_BAND_PCT = 0.022
+HR_LOOKBACK_DAYS = 1260
+HR_BAND_PCT = 0.025
 HR_MIN_TOUCHES = 2
 HR_MIN_RS = 60
 
@@ -676,6 +676,7 @@ def analyze_burst_power(symbol: str, name: str, df: pd.DataFrame) -> dict | None
 
 # ---------------- 5. HORIZONTAL RESISTANCE ----------------
 def analyze_horizontal_resistance(symbol: str, name: str, df: pd.DataFrame) -> dict | None:
+    """Find multi-year horizontal ceilings and valid descending resistance lines."""
     if len(df) < 120:
         return None
     close, vol = df["Close"], df["Volume"]
@@ -689,17 +690,15 @@ def analyze_horizontal_resistance(symbol: str, name: str, df: pd.DataFrame) -> d
     hs, ls, cs = (win[k].to_numpy(dtype=float) for k in ("High", "Low", "Close"))
     dates = [d.strftime("%Y-%m-%d") for d in win.index]
     m = len(win)
-
     swings: list[int] = []
-    for idx in range(4, m - 2):
+    for idx in range(4, m - 4):
         if hs[idx] >= float(np.max(hs[idx - 4 : idx + 5])):
             if not swings or idx - swings[-1] >= 7:
                 swings.append(idx)
             elif hs[idx] > hs[swings[-1]]:
                 swings[-1] = idx
-    if len(swings) < HR_MIN_TOUCHES:
-        return None
 
+    # A horizontal multi-year ceiling needs repeated tests spread across time.
     best = None
     for seed in swings:
         lvl = float(hs[seed])
@@ -709,7 +708,7 @@ def analyze_horizontal_resistance(symbol: str, name: str, df: pd.DataFrame) -> d
         if len(touches) < HR_MIN_TOUCHES:
             continue
         span, gap = m - 1 - touches[0], touches[-1] - touches[0]
-        if span < 20 or gap < 10:
+        if span < 120 or gap < 60:
             continue
         p_zone = cs[touches[0] : max(touches[0] + 1, m - 5)]
         if len(p_zone) and float(np.max(p_zone)) > lvl * 1.032:
@@ -718,28 +717,86 @@ def analyze_horizontal_resistance(symbol: str, name: str, df: pd.DataFrame) -> d
         dist = ((c_now - res) / res) * 100.0
         if not (-9.0 <= dist <= 6.0):
             continue
-        sc = (len(touches) * 25) + min(span, 120) * 0.25 - abs(dist) * 2.0
+        sc = (len(touches) * 25) + min(span, 1260) * 0.025 - abs(dist) * 2.0
         if best is None or sc > best[0]:
             best = (sc, res, dist, touches, span)
 
-    if not best:
+    # Fit a falling resistance line only when at least three swing highs support it.
+    trend = None
+    for ai in range(len(swings) - 2):
+        a = swings[ai]
+        for bi in range(ai + 1, len(swings) - 1):
+            b = swings[bi]
+            if b - a < 120 or hs[b] >= hs[a]:
+                continue
+            slope = (hs[b] - hs[a]) / (b - a)
+            line_at = lambda x: float(hs[a] + slope * (x - a))
+            touches = [k for k in swings[ai:] if line_at(k) > 0 and abs(hs[k] - line_at(k)) / line_at(k) <= 0.025]
+            if len(touches) < 3 or touches[-1] - touches[0] < 120:
+                continue
+            line_now = line_at(m - 1)
+            if line_now <= 0:
+                continue
+            # Reject a line price already cleared well before the current setup.
+            prior_end = max(touches[0] + 1, m - 6)
+            xs = np.arange(touches[0], prior_end)
+            if len(xs) and np.max(cs[touches[0]:prior_end] - np.array([line_at(int(x)) for x in xs])) > line_now * 0.035:
+                continue
+            dist = (c_now / line_now - 1.0) * 100.0
+            if not (-2.5 <= dist <= 6.0):
+                continue
+            score = len(touches) * 100 + min(touches[-1] - touches[0], 1260) * 0.02 - abs(dist)
+            if trend is None or score > trend[0]:
+                trend = (score, line_now, dist, touches, slope)
+
+    if best:
+        _, res, dist, touches, span = best
+        mid = touches[0] + (m - touches[0]) // 2
+        higher_lows = float(np.min(ls[mid:])) > float(np.min(ls[touches[0] : max(touches[0] + 1, mid)])) * 1.015
+        h_status = "MULTIYEAR_BREAKOUT" if dist >= 0 else ("NEAR_MULTIYEAR" if dist >= -2.5 else "APPROACHING")
+    else:
+        res, dist, touches, span, higher_lows, h_status = None, None, [], 0, False, None
+
+    if trend:
+        _, trend_level, trend_dist, trend_touches, trend_slope = trend
+        prev_i = m - 2
+        prev_line = trend_level - trend_slope
+        cross_i = next((i for i in range(max(1, m - 5), m) if cs[i] >= trend_level + trend_slope * (i - (m - 1)) and cs[i - 1] < trend_level + trend_slope * (i - 1 - (m - 1))), None)
+        trend_status = "TRENDLINE_BREAK" if cross_i is not None and c_now >= float(win["Open"].iloc[-1]) else ("NEAR_TRENDLINE" if -2.5 <= trend_dist < 0 else None)
+        if trend_status:
+            event_date = dates[cross_i] if cross_i is not None else None
+        else:
+            trend_level = trend_dist = trend_touches = trend_slope = event_date = None
+    else:
+        trend_level = trend_dist = trend_touches = trend_slope = event_date = None
+        trend_status = None
+
+    if not best and not trend_status:
         return None
-    _, res, dist, touches, span = best
-    mid = touches[0] + (m - touches[0]) // 2
-    higher_lows = float(np.min(ls[mid:])) > float(np.min(ls[touches[0] : max(touches[0] + 1, mid)])) * 1.015
+    status = h_status or trend_status
+    if h_status == "APPROACHING" and trend_status:
+        status = trend_status
     v50 = float(vol.tail(50).mean())
     today_vr = float(vol.iloc[-1]) / v50 if v50 > 0 else 1.0
-    status = "BREAKOUT" if (dist >= 0.0 and c_now >= float(df["Open"].iloc[-1])) else ("AT_RESISTANCE" if dist >= -4.5 else "APPROACHING")
-
+    if best is None:
+        res, dist, touches, span = trend_level, trend_dist, trend_touches, trend_touches[-1] - trend_touches[0]
     return {
         "symbol": symbol, "name": name, "status": status,
+        "horizontal_status": h_status, "trendline_status": trend_status,
         "ltp": round(c_now, 2), "day_chg_pct": latest_day_change(df),
-        "resistance": round(res, 2), "dist_res_pct": round(dist, 2),
+        "resistance": round(float(res), 2), "dist_res_pct": round(float(dist), 2),
         "touches": len(touches), "touch_dates": [dates[t] for t in touches],
         "touch_prices": [round(float(hs[t]), 2) for t in touches],
         "span_days": int(span), "span_weeks": round(span / 5.0, 1),
         "higher_lows": bool(higher_lows), "today_vol_ratio": round(today_vr, 2),
         "avg_turnover_cr": round(avg_turn, 2), "sma50": tail_sma(sma50),
+        "horizontal_resistance": round(float(best[1]), 2) if best else None,
+        "horizontal_dist_pct": round(float(best[2]), 2) if best else None,
+        "horizontal_span_days": int(best[4]) if best else None,
+        "trendline_resistance": round(float(trend_level), 2) if trend_status else None,
+        "trendline_dist_pct": round(float(trend_dist), 2) if trend_status else None,
+        "trendline_touches": len(trend_touches) if trend_status else 0,
+        "trendline_event": event_date if trend_status else None,
     }
 
 
@@ -1502,7 +1559,7 @@ def main():
     ep_res = enrich(ep_res)
     ep_res.sort(key=lambda r: (ep_rank[r["status"]], r["days_ago"], -r["ep_vol_mult"]))
 
-    hr_rank = {"BREAKOUT": 0, "AT_RESISTANCE": 1, "APPROACHING": 2}
+    hr_rank = {"MULTIYEAR_BREAKOUT": 0, "TRENDLINE_BREAK": 1, "NEAR_MULTIYEAR": 2, "NEAR_TRENDLINE": 3, "BREAKOUT": 4, "AT_RESISTANCE": 5, "APPROACHING": 6}
     hr_res = enrich(hr_cand, HR_MIN_RS)
     hr_res.sort(key=lambda r: (hr_rank[r["status"]], -r["touches"], -r["rs_rating"]))
 

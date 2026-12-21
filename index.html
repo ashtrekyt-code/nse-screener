@@ -1094,8 +1094,11 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
           <strong>Minervini VCP</strong> · <span id="vcpState"></span>
           <details><summary style="cursor:pointer">How stocks qualify</summary>
             <b>Stage 2</b> · Price above the 50, 150 and 200-day averages, stacked in that order. The 200-day average is higher than 21 sessions ago. Price is ≥30% above the 52-week low and within 25% of the high. Weighted NSE RS ≥70, independent of the global RS period.<br>
-            <b>Pattern rules for this screener</b> · Prior advance ≥30%. Two to six pullbacks with higher lows. First dip 10–35%, each next dip at most 72% as deep, final dip ≤5.5%. Final pullback volume is lower than the preceding one and at least 25% below the first.<br>
-            <b>Pivot</b> · Last swing high. The last five completed sessions span ≤6% and average ≤70% of the preceding 50 sessions’ volume. Ready within 2% below the pivot. A breakout needs ≥1.5× volume and must hold above the pivot for every close since the break, up to five sessions.
+            <b>All grades</b> · Prior advance ≥30%. Two to six higher lows. First dip 10–35%. Each dip must be smaller than the previous one, by any amount.<br>
+            <b>Developing</b> · Final dip and five-day range ≤10%, five-day average volume ≤1.50× the prior 50-day average. Still missing at least one Classic condition.<br>
+            <b>Classic</b> · Final dip ≤5.5%, five-day range ≤6%, volume ≤0.70×. Median pullback volume must be no higher than on the preceding dip and at least 25% below the first.<br>
+            <b>Textbook</b> · Meets Classic criteria with at least three contractions, final dip ≤4% and volume ≤0.50×.<br>
+            <b>Pivot</b> · Last swing high. Pivot Ready means within 2% below the pivot, regardless of grade. A breakout needs ≥1.5× volume and must hold above the pivot for every close since the break, up to five sessions.
           </details>
         </div>
         <div class="segmented" id="vcpStatusTabs">
@@ -1103,8 +1106,14 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
           <button class="seg-btn" data-status="PIVOT_READY">Pivot Ready <span class="seg-cnt" id="vcp-pr"></span></button>
           <button class="seg-btn" data-status="FORMING">Forming <span class="seg-cnt" id="vcp-fm"></span></button>
           <button class="seg-btn" data-status="BREAKOUT">VCP Breakout <span class="seg-cnt" id="vcp-bo"></span></button>
-          <button class="seg-btn" data-status="TEXTBOOK">Textbook <span class="seg-cnt" id="vcp-tb"></span></button>
+
           <button class="seg-btn" data-status="SAVED">★ Saved <span class="seg-cnt" id="vcp-saved"></span></button>
+        </div>
+        <div class="segmented" id="vcpGradeTabs" aria-label="VCP quality" style="flex-wrap:wrap">
+          <button class="seg-btn active" data-grade="All">All grades</button>
+          <button class="seg-btn" data-grade="Textbook">Textbook <span class="seg-cnt" id="vcp-tb"></span></button>
+          <button class="seg-btn" data-grade="Classic">Classic <span class="seg-cnt" id="vcp-classic"></span></button>
+          <button class="seg-btn" data-grade="Developing">Developing <span class="seg-cnt" id="vcp-dev"></span></button>
         </div>
         <input type="search" id="vcpSearch" placeholder="Filter symbol / name..." />
         <select id="vcpRsFilter">
@@ -1118,11 +1127,13 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
           <option value="3">3T+</option>
         </select>
         <select id="vcpTightFilter">
+          <option value="10">Final dip ≤10%</option>
           <option value="5.5">Final dip ≤5.5%</option>
           <option value="4">Final dip ≤4%</option>
           <option value="3">Final dip ≤3%</option>
         </select>
         <select id="vcpDryFilter">
+          <option value="1.50">Volume ≤1.50×</option>
           <option value="0.70">Volume ≤0.70×</option>
           <option value="0.50">Volume ≤0.50×</option>
           <option value="0.35">Volume ≤0.35×</option>
@@ -1400,7 +1411,11 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
 
     let activeMode = "VF";
     let vfTier = "ALL";
-    let vcpStatus = "ALL";
+    let vcpStatus = "ALL", vcpGrade = "All";
+    const gradeOf = r => r.vcp_grade || (r.textbook ? "Textbook" : "Classic");
+    const gradeRank = { Textbook: 0, Classic: 1, Developing: 2 };
+    const matchesVcpStage = r => vcpStatus === "SAVED" ? savedSet.has(r.symbol) : (vcpStatus === "ALL" || r.status === vcpStatus);
+    const matchesVcpGrade = r => vcpGrade === "All" || gradeOf(r) === vcpGrade;
     let htfStatus = "ALL";
     let epStatus = "ALL";
     let bpStatus = "ALL";
@@ -2375,7 +2390,8 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
     }
 
     function buildVcpCard(row) {
-      const tb = row.textbook ? `<span class="chip chip-textbook">TEXTBOOK</span>` : "";
+      const grade = gradeOf(row);
+      const tb = `<span class="chip ${grade === 'Textbook' ? 'chip-textbook' : grade === 'Classic' ? 'chip-PIVOT_READY' : 'chip-neutral'}">${grade.toUpperCase()}</span>`;
       const chips = `<span class="chip chip-${row.status}">${STATUS_LABEL[row.status] || row.status}</span><span class="chip chip-neutral">${row.t_count}T · ${row.base_weeks}w</span>${tb}`;
       const seqD = (row.contractions || []).map(c => `${c.depth}%`).join("→");
       const seqT = (row.contractions || []).map(c => `${c.days}d`).join("→");
@@ -2863,12 +2879,16 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       document.getElementById("vf-hvq").textContent = vfB.filter(r => r.tier === "HVQ").length;
       document.getElementById("vf-saved").textContent = vfB.filter(r => savedSet.has(r.symbol)).length;
 
-      const vcpB = getVcpBase();
+      const allVcp = getVcpBase();
+      const vcpB = allVcp.filter(matchesVcpGrade);
+      const stagedVcp = allVcp.filter(matchesVcpStage);
       document.getElementById("vcp-all").textContent = vcpB.length;
       document.getElementById("vcp-pr").textContent = vcpB.filter(r => r.status === "PIVOT_READY").length;
       document.getElementById("vcp-fm").textContent = vcpB.filter(r => r.status === "FORMING").length;
       document.getElementById("vcp-bo").textContent = vcpB.filter(r => r.status === "BREAKOUT").length;
-      document.getElementById("vcp-tb").textContent = vcpB.filter(r => r.textbook).length;
+      document.getElementById("vcp-tb").textContent = stagedVcp.filter(r => gradeOf(r) === 'Textbook').length;
+      document.getElementById("vcp-classic").textContent = stagedVcp.filter(r => gradeOf(r) === 'Classic').length;
+      document.getElementById("vcp-dev").textContent = stagedVcp.filter(r => gradeOf(r) === 'Developing').length;
       document.getElementById("vcp-saved").textContent = vcpB.filter(r => savedSet.has(r.symbol)).length;
 
       const htfB = getHtfBase();
@@ -3074,10 +3094,10 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
         });
       } else if (activeMode === "VCP") {
         const base = getVcpBase();
-        filteredRows = base.filter(r => vcpStatus === "SAVED" ? savedSet.has(r.symbol) : (vcpStatus === "TEXTBOOK" ? !!r.textbook : (vcpStatus === "ALL" || r.status === vcpStatus)));
+        filteredRows = base.filter(matchesVcpStage).filter(matchesVcpGrade);
         const s = document.getElementById("vcpSortFilter").value;
         filteredRows.sort((a, b) => {
-          if (s === "status") return STATUS_RANK[a.status] - STATUS_RANK[b.status] || (b.textbook ? 1 : 0) - (a.textbook ? 1 : 0) || b.rs_rating - a.rs_rating;
+          if (s === "status") return STATUS_RANK[a.status] - STATUS_RANK[b.status] || gradeRank[gradeOf(a)] - gradeRank[gradeOf(b)] || b.rs_rating - a.rs_rating;
           if (s === "rs") return b.rs_rating - a.rs_rating || a.final_depth - b.final_depth;
           if (s === "pivot") return Math.abs(a.dist_pivot_pct) - Math.abs(b.dist_pivot_pct);
           if (s === "tight") return a.final_depth - b.final_depth;
@@ -3457,7 +3477,8 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
       vcpRows = (data.vcp_results || []).filter(r => r.vcp_model === "minervini-1" && r.rs_rating >= 70);
       document.getElementById("vcpState").textContent = data.vcp_model !== "minervini-1"
         ? "Awaiting the first scan with the new rules. Older results are hidden."
-        : "Stage 2 · Weighted NSE RS ≥70 · 2–6 contractions · Final dip ≤5.5% · Volume dry-up";
+        : data.vcp_grades ? "Stage 2 · RS ≥70 · 2–6 progressively smaller pullbacks · Higher lows"
+        : "Previous scan · Waiting for the first graded results";
       htfRows = data.htf_results || [];
       epRows = data.ep_results || [];
       hrRows = data.hr_results || [];
@@ -3813,6 +3834,7 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
 
     bindSegTabs("vfTierTabs", "tier", v => { vfTier = v; });
     bindSegTabs("vcpStatusTabs", "status", v => { vcpStatus = v; });
+    bindSegTabs("vcpGradeTabs", "grade", v => { vcpGrade = v; });
     bindSegTabs("htfStatusTabs", "status", v => { htfStatus = v; });
     bindSegTabs("epStatusTabs", "status", v => { epStatus = v; });
     bindSegTabs("hrStatusTabs", "status", v => { hrStatus = v; });

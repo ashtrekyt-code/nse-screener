@@ -1149,19 +1149,36 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
 
       <!-- 3. High Tight Flag Filter Bar -->
       <div class="filter-bar hidden" id="htfBar">
+        <div style="flex-basis:100%;font-size:13px;line-height:1.55">
+          <strong>High Tight Flag</strong> · <span id="htfState"></span>
+          <details><summary style="cursor:pointer">How stocks qualify</summary>
+            The pole is the rise from the lowest low 10–48 sessions before the peak. The flag starts on the peak day. The scanner assigns the highest grade that fits.<br>
+            <b>Textbook</b> · Gain ≥100%, 8–35 sessions, depth ≤20% and flag volume ≤0.70× pole volume.<br>
+            <b>Classic</b> · Gain ≥75% and 5–35 sessions.<br>
+            <b>Developing</b> · Gain ≥50% and 3–35 sessions.<br>
+            All grades require a 2.5–25% pullback and average volume after the peak no higher than 90% of the pole average. Intraday volume includes the unfinished session.
+          </details>
+        </div>
         <div class="segmented" id="htfStatusTabs">
           <button class="seg-btn active" data-status="ALL">All HTF <span class="seg-cnt" id="htf-all"></span></button>
           <button class="seg-btn" data-status="BREAKOUT">Breakout <span class="seg-cnt" id="htf-bo"></span></button>
           <button class="seg-btn" data-status="PIVOT_READY">Pivot Ready <span class="seg-cnt" id="htf-pr"></span></button>
           <button class="seg-btn" data-status="FORMING">Forming <span class="seg-cnt" id="htf-fm"></span></button>
-          <button class="seg-btn" data-status="TEXTBOOK">100%+ Textbook <span class="seg-cnt" id="htf-tb"></span></button>
+
           <button class="seg-btn" data-status="SAVED">★ Saved <span class="seg-cnt" id="htf-saved"></span></button>
+        </div>
+        <div class="segmented" id="htfGradeTabs" aria-label="High Tight Flag quality" style="flex-wrap:wrap">
+          <button class="seg-btn active" data-grade="All">All grades</button>
+          <button class="seg-btn" data-grade="Textbook">Textbook <span class="seg-cnt" id="htf-tb"></span></button>
+          <button class="seg-btn" data-grade="Classic">Classic <span class="seg-cnt" id="htf-classic"></span></button>
+          <button class="seg-btn" data-grade="Developing">Developing <span class="seg-cnt" id="htf-dev"></span></button>
         </div>
         <input type="search" id="htfSearch" placeholder="Filter symbol / name..." />
         <select id="htfPoleFilter">
+          <option value="50">Pole: ≥ 50%</option>
           <option value="75">Pole: ≥ 75%</option>
           <option value="90">Pole: ≥ 90%</option>
-          <option value="100">Pole: ≥ 100% (Pure)</option>
+          <option value="100">Pole: ≥ 100%</option>
         </select>
         <select id="htfDepthFilter">
           <option value="25">Flag Depth: ≤ 25%</option>
@@ -1416,7 +1433,10 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
     const gradeRank = { Textbook: 0, Classic: 1, Developing: 2 };
     const matchesVcpStage = r => vcpStatus === "SAVED" ? savedSet.has(r.symbol) : (vcpStatus === "ALL" || r.status === vcpStatus);
     const matchesVcpGrade = r => vcpGrade === "All" || gradeOf(r) === vcpGrade;
-    let htfStatus = "ALL";
+    let htfStatus = "ALL", htfGrade = "All";
+    const htfGradeOf = r => r.htf_grade || (r.textbook ? "Textbook" : "Classic");
+    const matchesHtfStage = r => htfStatus === "SAVED" ? savedSet.has(r.symbol) : (htfStatus === "ALL" || r.status === htfStatus);
+    const matchesHtfGrade = r => htfGrade === "All" || htfGradeOf(r) === htfGrade;
     let epStatus = "ALL";
     let bpStatus = "ALL";
     let hrStatus = "ALL";
@@ -2407,8 +2427,9 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
     }
 
     function buildHtfCard(row) {
-      const tb = row.textbook ? `<span class="chip chip-textbook">100%+ PURE</span>` : "";
-      const chips = `<span class="chip chip-${row.status}">${STATUS_LABEL[row.status] || row.status}</span><span class="chip chip-neutral">${row.flag_weeks}w flag</span>${tb}`;
+      const grade = htfGradeOf(row);
+      const tb = `<span class="chip ${grade === 'Textbook' ? 'chip-textbook' : grade === 'Classic' ? 'chip-PIVOT_READY' : 'chip-neutral'}">${grade.toUpperCase()}</span>`;
+      const chips = `<span class="chip chip-${row.status}">${STATUS_LABEL[row.status] || row.status}</span><span class="chip chip-neutral">${row.flag_days ?? Math.round(row.flag_weeks*5)}d flag</span>${tb}`;
       const dSign = row.dist_pivot_pct > 0 ? "+" : "";
       const kpis = `
         <div class="kpi"><div class="kpi-k">Flagpole</div><div class="kpi-v up">+${row.pole_gain_pct}% (${row.pole_days}d)</div></div>
@@ -2891,12 +2912,16 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       document.getElementById("vcp-dev").textContent = stagedVcp.filter(r => gradeOf(r) === 'Developing').length;
       document.getElementById("vcp-saved").textContent = vcpB.filter(r => savedSet.has(r.symbol)).length;
 
-      const htfB = getHtfBase();
+      const allHtf = getHtfBase();
+      const htfB = allHtf.filter(matchesHtfGrade);
+      const stagedHtf = allHtf.filter(matchesHtfStage);
       document.getElementById("htf-all").textContent = htfB.length;
       document.getElementById("htf-bo").textContent = htfB.filter(r => r.status === "BREAKOUT").length;
       document.getElementById("htf-pr").textContent = htfB.filter(r => r.status === "PIVOT_READY").length;
       document.getElementById("htf-fm").textContent = htfB.filter(r => r.status === "FORMING").length;
-      document.getElementById("htf-tb").textContent = htfB.filter(r => r.textbook).length;
+      document.getElementById("htf-tb").textContent = stagedHtf.filter(r => htfGradeOf(r) === 'Textbook').length;
+      document.getElementById("htf-classic").textContent = stagedHtf.filter(r => htfGradeOf(r) === 'Classic').length;
+      document.getElementById("htf-dev").textContent = stagedHtf.filter(r => htfGradeOf(r) === 'Developing').length;
       document.getElementById("htf-saved").textContent = htfB.filter(r => savedSet.has(r.symbol)).length;
 
       const epB = getEpBase();
@@ -3105,7 +3130,7 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
         });
       } else if (activeMode === "HTF") {
         const base = getHtfBase();
-        filteredRows = base.filter(r => htfStatus === "SAVED" ? savedSet.has(r.symbol) : (htfStatus === "TEXTBOOK" ? !!r.textbook : (htfStatus === "ALL" || r.status === htfStatus)));
+        filteredRows = base.filter(matchesHtfStage).filter(matchesHtfGrade);
         const s = document.getElementById("htfSortFilter").value;
         filteredRows.sort((a, b) => {
           if (s === "pole") return b.pole_gain_pct - a.pole_gain_pct;
@@ -3480,6 +3505,7 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
         : data.vcp_grades ? "Stage 2 · RS ≥70 · 2–6 progressively smaller pullbacks · Higher lows"
         : "Previous scan · Waiting for the first graded results";
       htfRows = data.htf_results || [];
+      document.getElementById("htfState").textContent = data.htf_grades ? "Pole ≥50% · Flag 3–35 sessions · Lower volume" : "Previous scan · Waiting for the first graded results";
       epRows = data.ep_results || [];
       hrRows = data.hr_results || [];
       trRows = data.tr_results || [];
@@ -3836,6 +3862,7 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
     bindSegTabs("vcpStatusTabs", "status", v => { vcpStatus = v; });
     bindSegTabs("vcpGradeTabs", "grade", v => { vcpGrade = v; });
     bindSegTabs("htfStatusTabs", "status", v => { htfStatus = v; });
+    bindSegTabs("htfGradeTabs", "grade", v => { htfGrade = v; });
     bindSegTabs("epStatusTabs", "status", v => { epStatus = v; });
     bindSegTabs("hrStatusTabs", "status", v => { hrStatus = v; });
     bindSegTabs("bpStatusTabs", "status", v => { bpStatus = v; });

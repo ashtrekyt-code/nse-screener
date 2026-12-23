@@ -96,6 +96,10 @@ window.ipoScreen = (() => {
   function renderCards(){
     const n=Math.min(shown,results.length);
     $('ipoGrid').innerHTML=results.slice(0,n).map(card).join('')||'<div class="fund-card">No IPOs match these filters.</div>';
+    if(window.setupIntervals) $('ipoGrid').querySelectorAll('.ipCard').forEach((card,i)=>{
+      const {r,f,signal}=results[i];
+      window.setupIntervals(card.querySelector('svg,.ipBlank'),null,r.symbol,r.daily||[],f,'IPO',signal.level);
+    });
     $('ipoMore').hidden=shown>=results.length;
     $('ipoMore').textContent='Show more · '+n+' of '+results.length;
     $('ipoClear').hidden=!($('ipoQuery').value || mode!=='all'||$('ipoAge').value||$('ipoBoard').value||$('ipoListing').value||$('ipoKind').value);

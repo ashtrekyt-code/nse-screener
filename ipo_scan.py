@@ -162,6 +162,7 @@ def bars(frame, date, intraday):
     df = df[(df.index >= pd.Timestamp(date, tz=IST)) & (df.Volume > 0) & (df.Low > 0)]
     if intraday:
         df = df[df.index + pd.Timedelta(minutes=15) <= cut].between_time('09:15', '15:15')
+        df = df[df.index >= pd.Timestamp(date, tz=IST) + pd.Timedelta(hours=10)]
     else:
         df = df[df.index + pd.Timedelta(hours=15, minutes=30) <= cut]
     fmt = '%Y-%m-%d %H:%M' if intraday else '%Y-%m-%d'
@@ -176,17 +177,22 @@ def refresh(key):
         # One fetch per trading day, plus another after the cash close.
         mark = str(today) + ('-close' if cut.hour*60+cut.minute >= 930 else '-am')
         targets = [s for s in targets if not records[s].get(key) or records[s].get('daily_check') != mark]
+    def ticker(s):
+        if records[s]['board'] == 'SME':
+            return s + '-SM.NS'
+        return s+'.NS'
     size = 36
     for i in range(0, len(targets), size):
         names = targets[i:i+size]
         try:
-            frame = yf.download([s+'.NS' for s in names], interval='15m' if intraday else '1d',
-                                period='1mo' if intraday else '1y', group_by='ticker', auto_adjust=True,
+            frame = yf.download([ticker(s) for s in names], interval='15m' if intraday else '1d',
+                                start=(today-timedelta(days=28 if intraday else 375)).isoformat(),
+                                end=(today+timedelta(days=1)).isoformat(), group_by='ticker', auto_adjust=True,
                                 ignore_tz=not intraday, progress=False, threads=8, timeout=10)
             for s in names:
                 try:
                     row = records[s]
-                    data = frame[s+'.NS'] if isinstance(frame.columns, pd.MultiIndex) else frame
+                    data = frame[ticker(s)] if isinstance(frame.columns, pd.MultiIndex) else frame
                     series = bars(data, row['date'], intraday)
                     previous = row.get(key, [])
                     if series and (not previous or series[-1][0] >= previous[-1][0]):
@@ -202,6 +208,20 @@ def refresh(key):
 
 refresh('intra')
 refresh('daily')
+# Retain full days from the short interval feed if a new ticker has no daily history yet.
+for r in records.values():
+    daily = {v[0]:v for v in r.get('daily', [])}
+    by_date = defaultdict(list)
+    for v in r.get('intra', []):
+        by_date[v[0][:10]].append(v)
+    for d, group in by_date.items():
+        if d in daily or len(group) != (22 if d == r['date'] else 25) or group[-1][0][-5:] != '15:15':
+            continue
+        daily[d] = [d, group[0][1], max(v[2] for v in group), min(v[3] for v in group), group[-1][4], sum(v[5] for v in group)]
+    r['daily'] = sorted(daily.values())[-180:]
+for board in ['Mainboard', 'SME']:
+    group = [r for r in records.values() if r['board']==board]
+    print(board, len(group), 'intraday', sum(bool(r.get('intra')) for r in group), 'daily', sum(bool(r.get('daily')) for r in group))
 rows = sorted(records.values(), key=lambda row: (row['date'], row['symbol']), reverse=True)
 if not any(r.get('intra') or r.get('daily') for r in rows):
     raise RuntimeError('No candles received')

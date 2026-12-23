@@ -1,0 +1,42 @@
+name: IPO setups
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['ipo_scan.py', '.github/workflows/ipo.yml', 'ipo-reference.csv']
+  schedule:
+    - cron: '12,42 4-9 * * 1-5'
+    - cron: '19 10,12 * * 1-5'
+permissions:
+  contents: write
+concurrency:
+  group: ipo-scan
+  cancel-in-progress: false
+jobs:
+  ipo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -q yfinance requests beautifulsoup4 pandas
+      - name: Refresh IPO details and price history
+        run: python -u ipo_scan.py
+      - name: Publish IPO data
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add ipo-data.json ipo-status.json
+          if git diff --staged --quiet; then exit 0; fi
+          git commit -m 'Refresh NSE IPO setups'
+          for attempt in 1 2 3; do
+            git pull --rebase origin main
+            if git push origin HEAD:main; then exit 0; fi
+          done
+          exit 1

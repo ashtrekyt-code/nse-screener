@@ -60,7 +60,7 @@ companies = {}
 
 def register(text, board):
     for raw in csv.DictReader(StringIO(text)):
-        row = {str(k).strip().upper(): str(v).strip() for k, v in raw.items()}
+        row = {str(k).strip().upper().replace('_', ' '): str(v).strip() for k, v in raw.items()}
         symbol = row.get('SYMBOL', '')
         date = day(row.get('DATE OF LISTING', row.get('LISTING DATE', '')))
         name = row.get('NAME OF COMPANY') or row.get('COMPANY NAME') or row.get('NAME')
@@ -84,25 +84,56 @@ def add_issue(name, date, issue, qib, total, opening):
         issues[date].append(dict(title=name, issue=issue, qib=qib, total=total, opening=opening or None))
 
 
-for year in range(today.year, start.year-1, -1):
-    if year < today.year and old.get('complete_years', {}).get(str(year)) == today.isoformat():
-        continue
+# The versioned baseline uses Trendlyne annual IPO screener tables (listing OPEN).
+# Following the initial import, join new issues to NSE by name, date and symbol.
+with open('ipo-reference.csv', encoding='utf-8-sig') as f:
+    for ref in csv.DictReader(f, delimiter='|'):
+        add_issue(ref['name'], day(ref['listing']), *[number(ref[k]) for k in ('issue','qib','total','opening')])
+
+
+def report(path):
     try:
-        page = BeautifulSoup(get(f'https://trendlyne.com/ipo/screener/year-{year}/'), 'html.parser')
-        count = 0
-        for tr in page.select('tr'):
-            cells = [t.get_text(' ', strip=True) for t in tr.select('td')]
-            if len(cells) < 11:
+        page = BeautifulSoup(get('https://www.investorgain.com/report/' + path), 'html.parser')
+        rows = page.select('tr')
+        print(path, len(rows), 'report rows')
+        for tr in rows:
+            cells = tr.find_all('td')
+            if not cells or not cells[0].find('a'):
                 continue
-            d = day(cells[3])
-            if d and d.year == year:
-                count += 1
-                add_issue(cells[0], d, *[number(cells[j]) for j in (5, 6, 9, 10)])
-        print(year, count, 'IPO records', page.title.get_text(strip=True)[:90] if page.title else '')
-        if count > 100:
-            old.setdefault('complete_years', {})[str(year)] = today.isoformat()
+            yield cells[0].a.get_text(' ', strip=True), [t.get_text(' ', strip=True) for t in cells]
     except Exception as error:
-        print(year, error)
+        print(path, str(error)[:120])
+
+
+subscriptions = {}
+for title, cells in report('ipo-subscription-live/333/all/'):
+    if len(cells) < 12 or 'BSE SME' in cells[0]:
+        continue
+    subscriptions[norm(title)] = (number(cells[2]), number(cells[1]))
+    # Some entries already show their first trade before the annual tracker updates.
+    m = re.search(r'@\s*([0-9.,]+)', cells[0])
+    if not m:
+        continue
+    for symbol, (date, company, board) in companies.items():
+        if (today-date).days <= 20 and score(title, company) >= .9 and not any(score(x['title'], company) >= .63 for x in issues[date]):
+            add_issue(title, date, number(cells[9]), *subscriptions[norm(title)], number(m[1]))
+
+for kind in ['ipo', 'sme']:
+    for title, cells in report(f'ipo-performance-tracker/377/{kind}/?year={today.year}'):
+        if len(cells) < 9:
+            continue
+        symbol = cells[1].split(',')[0].strip().upper()
+        if symbol not in companies:
+            continue
+        date, company, board = companies[symbol]
+        if day(cells[3]) != date or not number(cells[6]):
+            continue
+        qib, total = subscriptions.get(norm(title), (None, None))
+        match = next((x for x in issues[date] if score(x['title'], company) >= .63), None)
+        if not match:
+            add_issue(company, date, number(cells[6]), qib, number(cells[5]) or total, number(cells[7]))
+        elif match['qib'] is None and qib is not None:
+            match['qib'] = qib
 
 for symbol, (date, name, board) in companies.items():
     ranked = sorted(((score(name, x['title']), x) for x in issues[date]), key=lambda v: -v[0])
@@ -174,6 +205,6 @@ refresh('daily')
 rows = sorted(records.values(), key=lambda row: (row['date'], row['symbol']), reverse=True)
 if not any(r.get('intra') or r.get('daily') for r in rows):
     raise RuntimeError('No candles received')
-result = dict(asof=now.isoformat(timespec='seconds'), rows=rows, complete_years=old.get('complete_years', {}))
+result = dict(asof=now.isoformat(timespec='seconds'), rows=rows)
 output.write_text(json.dumps(result, allow_nan=False, separators=(',', ':')))
 Path('ipo-status.json').write_text(json.dumps({'asof':result['asof'], 'count':len(rows)}))

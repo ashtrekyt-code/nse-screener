@@ -86,12 +86,14 @@ def add_issue(name, date, issue, qib, total, opening):
 
 # The versioned baseline uses Trendlyne annual IPO screener tables (listing OPEN).
 # Following the initial import, join new issues to NSE by name, date and symbol.
-# Date-scoped issuer aliases from NSE name changes (CML70658 and CML72266)
+# Date-scoped issuer aliases from NSE name changes (CML70658, CML72266, CML71015)
 # and abbreviations used in the historical table.
 aliases = {
     ('02 Jun 25', 'Schloss Bangalore'): 'Leela Palaces Hotels & Resorts',
     ('13 Jan 25', 'Standard Glass Lining'): 'Standard Engineering Technology',
     ('30 Dec 25', 'EPW'): 'EPW India',
+    ('30 Jul 25', 'TSC'): 'TSC India',
+    ('03 Jun 25', 'Nikita Papers'): 'Nikita Greentech Recycling',
     ('06 Nov 26', 'Hgs'): 'HGS India',
 }
 # Fixed price offers with no separate QIB multiple in the IPO report.

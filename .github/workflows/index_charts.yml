@@ -1,0 +1,42 @@
+name: Sector charts
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['index_charts.py', '.github/workflows/index_charts.yml']
+  schedule:
+    - cron: '07,37 4-9 * * 1-5'
+    - cron: '23 10,11,13 * * 1-5'
+    - cron: '17 15 * * 0,6'
+permissions:
+  contents: write
+concurrency:
+  group: nse-index-charts
+  cancel-in-progress: false
+jobs:
+  charts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -q requests pandas yfinance
+      - name: Update NSE chart history
+        run: python -u index_charts.py
+      - name: Publish chart data
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index-history.json index-intraday.json index-status.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'Refresh sector and broad market index charts'
+          for attempt in 1 2 3; do
+            git pull --rebase origin main
+            if git push origin HEAD:main; then exit 0; fi
+          done
+          exit 1

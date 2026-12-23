@@ -33,8 +33,8 @@ window.ipoScreen = (() => {
       .map(([,g])=>g.bar);
   }
   function classify(a,f){
-    if(!a.length)return {key:'missing'};
-    if(a.length<4)return {key:'wait',detail:a.length+' of 4 bars'};
+    if(!a.length)return {key:'missing',detail:'No completed bars available on this timeframe'};
+    if(a.length<4)return {key:'wait',detail:a.length+' of 4 bars · Try a shorter timeframe'};
     const last=a.at(-1), c=last[4], intraday=!!Number(f), weekly=f==='W';
     const depth=weekly?22:intraday?6:14, tight=weekly?9:intraday?2.5:5, near=weekly?3:intraday?1:2;
     const setup=(key,level,detail)=>({key,level,detail});
@@ -90,7 +90,7 @@ window.ipoScreen = (() => {
       '<span class="ipDim">'+enc(r.board)+' · '+age+'d</span><div class="ipCompany">'+enc(r.name)+'</div></div><div class="ipRight"><b>'+cash(last?.[4])+'</b><div class="ipDim">'+frames[f]+' · '+(last?stamp(last[0]):'—')+'</div></div></div>'+
       '<div class="ipHead ipSignal"><strong class="'+(active.includes(s.key)?s.key==='break'?'ipUp':'ipGold':'ipDim')+'">'+labels[s.key]+'</strong><b class="ipGold">'+note+'</b></div>'+
       '<div class="ipExplanation">'+enc(s.detail||'')+'</div>'+chart(a,s)+
-      '<div class="ipFacts"><div>QIB<b>'+times(r.qib)+'</b></div><div>Overall<b>'+times(r.total)+'</b></div><div>Issue → open<b>'+cash(r.issue)+' → '+cash(r.opening)+'</b></div><div>'+badge+'<b class="'+(up?'ipUp':down?'ipDown':'')+'">'+(gain==null?'—':pct(gain))+'</b></div></div>'+
+      '<div class="ipFacts"><div>QIB<b>'+(r.fixed && r.qib==null?'N/A · Fixed price':times(r.qib))+'</b></div><div>Overall<b>'+times(r.total)+'</b></div><div>Issue → open<b>'+cash(r.issue)+' → '+cash(r.opening)+'</b></div><div>'+badge+'<b class="'+(up?'ipUp':down?'ipDown':'')+'">'+(gain==null?'—':pct(gain))+'</b></div></div>'+
       '<div class="ipFoot">Listed '+shortDate(r.date)+' · '+(age===0?'Listing day':age+' days ago')+' · '+(last?'Bar '+stamp(last[0])+' IST':'Awaiting data')+'</div></article>';
   }
   function renderCards(){
@@ -135,7 +135,7 @@ window.ipoScreen = (() => {
     const sort=$('ipoSort').value;
     const val=x=>sort==='gain'?x.gain:x.r[sort];
     results.sort((a,b)=>(sort==='new'?0:sort==='setup'?Number(active.includes(b.signal.key))-Number(active.includes(a.signal.key)):(val(b)??-1000)-(val(a)??-1000))||a.age-b.age||a.r.symbol.localeCompare(b.r.symbol));
-    $('ipoSummary').textContent=results.length+' shown of '+universe.length+' NSE IPOs · '+filtered.filter(x=>x.r.qib!=null).length+' of '+filtered.length+' with QIB data';
+    $('ipoSummary').textContent=results.length+' shown of '+universe.length+' NSE IPOs · '+filtered.filter(x=>x.r.qib!=null).length+' of '+filtered.length+' with QIB data'+(filtered.some(x=>x.r.fixed && x.r.qib==null)?' · '+filtered.filter(x=>x.r.fixed && x.r.qib==null).length+' fixed price without separate QIB data':'');
     $('ipoFrames').querySelectorAll('button').forEach(b=>{b.classList.toggle('active',b.dataset.tf===tf);b.setAttribute('aria-pressed',b.dataset.tf===tf)});
     $('ipoFrameNote').textContent=(tf==='auto'?'Auto uses 15m for the first 14 days or fewer than 4 daily bars when available, then daily. ':frames[tf]+' candles. ')+
       'Completed bars only · Times in IST.';
@@ -154,11 +154,19 @@ window.ipoScreen = (() => {
           if(!Array.isArray(data.rows)||data.asof!==status.asof)throw Error();
           payload=data;render(false);
         }else if(force)render(false);
-        $('ipoUpdate').textContent='IPO scan · '+stamp(payload.asof)+' IST · 15 min delay or more';
+        $('ipoUpdate').textContent='IPO scan · '+stamp(payload.asof)+' IST · 15 min delay or more · Checked every minute';
       }
     }catch(e){$('ipoUpdate').textContent=payload?'Refresh unavailable · showing '+stamp(payload.asof)+' IST':'Waiting for IPO data · retrying automatically';}
     finally{loading=false;if(!panel.classList.contains('hidden')&&!payload&&status && !force)setTimeout(()=>refresh(true),300);}
   }
+  // Only the IPO feed's timestamp applies in this view.
+  const visibility = () => {
+    const open = !panel.classList.contains('hidden');
+    $('meta').classList.toggle('hidden',open);
+    if(typeof freshness!=='undefined')freshness.classList.toggle('hidden',open);
+    if(typeof refreshLine!=='undefined')refreshLine.classList.toggle('hidden',open);
+  };
+  new MutationObserver(visibility).observe(panel,{attributes:true,attributeFilter:['class']});
   $('ipoFrames').onclick=e=>{const v=e.target.closest('[data-tf]')?.dataset.tf;if(v){tf=v;render()}};
   $('ipoStatuses').onclick=e=>{const v=e.target.closest('[data-status]')?.dataset.status;if(v){mode=v;$('ipoKind').value='';render()}};
   $('ipoQuery').oninput=()=>render();

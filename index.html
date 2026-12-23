@@ -981,6 +981,34 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
 .fund-note{font-size:11px;color:var(--muted);margin-top:10px}
 @media (max-width:760px){.fund-two{grid-template-columns:1fr}.fund-title{font-size:18px}}
 </style>
+<style>
+    #ipoPanel{font-variant-numeric:tabular-nums;padding-bottom:24px}
+    #ipoPanel [hidden]{display:none!important}
+    #ipoPanel .ipTools{display:flex;flex-direction:column;gap:13px}
+    #ipoPanel .ipHead,#ipoFrames,#ipoStatuses{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+    #ipoPanel .ipHead{justify-content:space-between;gap:10px}
+    #ipoPanel :is(input,select){padding:9px 10px;font:600 12px var(--font-sans);min-width:0;max-width:100%}
+    #ipoPanel .seg-btn{padding:8px 11px;border:1px solid var(--border);white-space:nowrap}
+    #ipoPanel .seg-btn.active{border-color:var(--gold);color:var(--gold)}
+    #ipoPanel .ipDim,#ipoPanel .ipFoot,#ipoPanel .ipRules{font-size:11px;color:var(--text-2);font-weight:500;line-height:1.55}
+    #ipoPanel .ipFoot{margin-top:12px;color:var(--muted)}
+    #ipoPanel .ipRules summary{color:var(--gold);cursor:pointer;font-weight:600}
+    #ipoPanel .ipRules p{margin:9px 0 0}
+    #ipoPanel .ipRight{text-align:right}
+    #ipoPanel .ipCard{min-width:0;font-size:14px}
+    #ipoPanel a{color:var(--text);font-weight:750;text-decoration:none}
+    #ipoPanel a:hover{color:var(--gold);text-decoration:underline}
+    #ipoPanel .ipCompany,#ipoPanel .ipExplanation{font-size:11px;line-height:1.55;color:var(--text-2);margin-top:4px}
+    #ipoPanel .ipGold{color:var(--gold)}#ipoPanel .ipUp{color:var(--up)}#ipoPanel .ipDown{color:var(--down)}
+    #ipoPanel .ipSignal{border-top:1px solid var(--border);padding-top:11px;margin-top:12px;font-size:13px}
+    #ipoPanel svg{display:block;width:100%;height:auto;margin:8px 0 12px}
+    #ipoPanel svg text{fill:var(--text-2);font:12px var(--font-sans)}
+    #ipoPanel .ipBlank{display:grid;place-items:center;min-height:150px;color:var(--muted);font-size:12px}
+    #ipoPanel .ipFacts{display:grid;grid-template-columns:1fr 1fr 1.65fr 1fr;gap:8px;padding:12px;background:var(--surface-2);border-radius:10px;font-size:11px;color:var(--text-2)}
+    #ipoPanel .ipFacts b{display:block;font-size:13px;margin-top:5px}
+    @media(max-width:1080px){#ipoPanel .ipFacts{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:580px){#ipoPanel .ipHead{align-items:flex-start}#ipoPanel .filter-bar>*{flex:1 1 42%}#ipoPanel .ipCard{padding:13px}#ipoPanel .ipRight{text-align:left}#ipoPanel .seg-btn{padding:7px 9px}}
+</style>
 </head>
 <body>
   <header class="navbar">
@@ -1000,6 +1028,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
             <button class="mode-btn" data-mode="TR">Tight Range <span class="mode-cnt" id="m-tr">-</span></button>
             <button class="mode-btn" data-mode="BP">Burst Power <span class="mode-cnt" id="m-bp">-</span></button>
             <button class="mode-btn" data-mode="BO">Breakouts <span class="mode-cnt" id="m-bo">-</span></button>
+            <button class="mode-btn" data-mode="IPO">IPO Setup <span class="mode-cnt" id="m-ipo">–</span></button>
             <button class="mode-btn" data-mode="BLAST">Double Blast <span class="mode-cnt" id="m-blast">-</span></button>
       <button class="mode-btn" data-mode="SH">Shakeout <span class="mode-cnt" id="m-sh">-</span></button>
       <a class="mode-btn" href="https://markets.manasarora.com/" target="_blank" rel="noopener noreferrer" aria-label="Open market breadth dashboard">Market Breadth ↗</a>
@@ -1373,6 +1402,35 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
     <div class="more-wrap" id="moreWrap" style="display:none">
       <button type="button" class="more-btn" id="moreBtn">Load more</button>
     </div>
+    <section class="fund-panel hidden" id="ipoPanel" aria-labelledby="ipoTitle">
+      <div class="fund-card ipTools">
+        <div class="ipHead"><h2 class="fund-title" id="ipoTitle">IPO Setup <span class="ipDim">Last 2 years</span></h2><span id="ipoUpdate" class="ipDim" aria-live="polite">Loading IPO data…</span></div>
+        <div class="ipHead">
+          <div id="ipoFrames" role="group" aria-label="Candle timeframe">
+            <button class="seg-btn active" data-tf="auto">Auto</button><button class="seg-btn" data-tf="15">15m</button><button class="seg-btn" data-tf="30">30m</button><button class="seg-btn" data-tf="60">1h</button><button class="seg-btn" data-tf="D">Daily</button><button class="seg-btn" data-tf="W">Weekly</button>
+          </div>
+          <div id="ipoStatuses" role="group" aria-label="Setup status"></div>
+        </div>
+        <div class="filter-bar">
+          <input type="search" id="ipoQuery" placeholder="Search IPO or symbol" aria-label="Find IPO">
+          <select id="ipoAge" aria-label="Time since listing"><option value="">Age · Up to 2 years</option><option value="7">First 7 days</option><option value="30">First 30 days</option><option value="90">First 90 days</option><option value="180">First 180 days</option><option value="365">First year</option></select>
+          <select id="ipoKind" aria-label="Pattern"><option value="">All patterns</option><option value="break">Breakout</option><option value="test">Retest</option><option value="ready">Near breakout</option><option value="coil">Tight range</option><option value="bounce">10 EMA bounce</option></select>
+          <select id="ipoBoard" aria-label="IPO segment"><option value="">All boards</option><option>Mainboard</option><option>SME</option></select>
+          <select id="ipoListing" aria-label="Listing return"><option value="">Any listing</option><option value="up">Premium</option><option value="down">Discount</option><option value="flat">At par</option></select>
+          <select id="ipoSort" aria-label="Sort IPOs"><option value="new">Newest first</option><option value="setup">Setups first</option><option value="qib">QIB ↓</option><option value="total">Overall subscription ↓</option><option value="gain">Listing return ↓</option></select>
+          <button class="seg-btn" id="ipoClear" hidden>Clear filters</button>
+        </div>
+        <div class="ipHead ipDim"><span id="ipoFrameNote"></span><strong id="ipoSummary" aria-live="polite"></strong></div>
+        <details class="ipRules"><summary>How setups and listing returns are calculated</summary>
+          <p>At least four completed candles are needed. A breakout closes above the prior 3–20 bars. Their high-to-low range must be within 6% intraday, 14% daily or 22% weekly. Near breakout requires a steady or rising close in the upper 40% of that base, within 1%, 2% or 3% of the high, respectively.</p>
+          <p>A retest revisits and holds a level broken in the last five bars. A tight range closes in the upper half of a 4–5 bar range no wider than 2.5%, 5% or 9%. A 10 EMA bounce tests a rising average and closes above it on a green candle. Each card shows the first matching rule in order of breakout, retest, near breakout, tight range and bounce.</p>
+          <p>Intraday timestamps show the start of the final 15-minute bar used. The exchange’s last interval can be shorter. Older data, missing candles and short histories are grouped under Waiting / older. Click a symbol to open its TradingView chart.</p>
+          <p>Listing return = (listing open ÷ issue price − 1) × 100. QIB means qualified institutional buyers. Overall includes all categories. A dash means unavailable. Multiples use the source precision.</p>
+          <p>Sources · <a href="https://www.nseindia.in/static/market-data/securities-available-for-trading" target="_blank" rel="noopener">NSE</a> · <a href="https://trendlyne.com/ipo/screener/year-2026/" target="_blank" rel="noopener">Trendlyne</a> · <a href="https://www.investorgain.com/report/ipo-subscription-live/333/all/" target="_blank" rel="noopener">InvestorGain</a> · Yahoo Finance candles</p>
+        </details>
+      </div>
+      <div id="ipoGrid" class="grid"></div><div style="text-align:center"><button class="more-btn" id="ipoMore" hidden>Show more</button></div>
+    </section>
     <section class="fund-panel hidden" id="blastPanel" aria-labelledby="blastTitle">
       <div class="fund-card">
         <h2 id="blastTitle" class="fund-title">Double Blast</h2>
@@ -1421,6 +1479,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
 
   <div class="toast" id="toast"></div>
 
+  <script src="./ipo.js?v=b9cb331"></script>
   <script>
     const PAGE_SIZE = 24;
     let barsMap = {};
@@ -3085,6 +3144,7 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
 })();
     function render(resetPage = true) {
       const rev=++sortRevision;
+      if (activeMode === 'IPO') return;
       if (activeMode === 'BR') {paintBreadth(breadthPayload);return;}
       if (activeMode === "BLAST") { renderDoubleBlast(); return; }
       if (activeMode === "FUND") return;
@@ -3852,9 +3912,13 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
         });
         const isFund = activeMode === "FUND",isBreadth=activeMode==='BR';
         document.getElementById('breadthPanel').classList.toggle('hidden',!isBreadth);
+        const isIPO = activeMode === 'IPO';
+        document.getElementById('ipoPanel').classList.toggle('hidden', !isIPO);
+        document.getElementById('rsPeriod').classList.toggle('hidden', isIPO);
         const isBlast = activeMode === 'BLAST';
         document.getElementById('blastPanel').classList.toggle('hidden', !isBlast);
-        ["grid", "moreWrap", "copySplit", "layoutBtn"].forEach(id => document.getElementById(id).classList.toggle("hidden", isFund || isBreadth || isBlast));
+        ["grid", "moreWrap", "copySplit", "layoutBtn"].forEach(id => document.getElementById(id).classList.toggle("hidden", isFund || isBreadth || isBlast || isIPO));
+        if(isIPO) window.ipoScreen?.open();
         document.getElementById("fundPanel").classList.toggle("hidden", !isFund);
         if (isFund) { loadFundIndex(); document.getElementById("fundSearch").focus(); return; }
         render(true);
@@ -4337,6 +4401,8 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
       }catch(_){offline=true;if(!lastSnapshot)document.getElementById('meta').textContent='Waiting for scan';}
       finally{busy=false;showAge();tickRefresh()}
     }
+    if (location.hash === '#ipo-setup') document.querySelector('[data-mode="IPO"]').click();
+    else window.ipoScreen?.init();
     if (location.hash === '#double-blast') document.querySelector('[data-mode="BLAST"]').click();
     init().then(fundFromHash);
     setInterval(()=>{if(!busy && Date.now()>=nextCheck)init();else tickRefresh()},1000);

@@ -1,0 +1,82 @@
+name: Setup candles
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '12,42 4-9 * * 1-5'
+    - cron: '22 10,12 * * 1-5'
+permissions:
+  contents: write
+concurrency:
+  group: setup-candles
+  cancel-in-progress: false
+jobs:
+  candles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - run: pip install -q curl_cffi
+      - name: Collect delayed one-minute history for setup and IPO charts
+        shell: python
+        run: |
+          import json, re, time, math, threading, concurrent.futures as cf
+          from pathlib import Path
+          from urllib.parse import quote
+          from datetime import datetime, timezone, timedelta
+          from curl_cffi import requests
+          ist = timezone(timedelta(hours=5, minutes=30))
+          cutoff = time.time() - 16*60
+          active = set(json.loads(Path('data.json').read_text())['bars_map'])
+          ipo = {r['symbol'] for r in json.loads(Path('ipo-data.json').read_text())['rows']}
+          symbols = sorted(active) + sorted(ipo-active)
+          root = Path('setup-minutes')
+          root.mkdir(exist_ok=True)
+          local = threading.local()
+          def load(sym):
+              if not re.fullmatch(r'[A-Za-z0-9&_.-]+',sym): return False
+              path = root/(sym+'.json')
+              old = json.loads(path.read_text()) if path.exists() else []
+              span = '1d' if old and old[-1][0][:10] == datetime.now(ist).date().isoformat() else '5d'
+              if not hasattr(local,'session'): local.session = requests.Session(impersonate='chrome')
+              time.sleep(.35)
+              try:
+                  res = local.session.get('https://query1.finance.yahoo.com/v8/finance/chart/'+quote(sym+'.NS',safe=''),params={'interval':'1m','range':span},timeout=10)
+                  res.raise_for_status()
+                  chart = res.json()['chart']['result'][0]
+                  q = chart['indicators']['quote'][0]
+                  bars = {b[0]:b for b in old}
+                  for i,t in enumerate(chart['timestamp']):
+                      if t>cutoff or t%60: continue
+                      stamp = datetime.fromtimestamp(t,ist).strftime('%Y-%m-%d %H:%M')
+                      if not '09:15'<=stamp[11:]<'15:30': continue
+                      values = [q[k][i] for k in ('open','high','low','close')]
+                      if not all(v and v>0 and math.isfinite(v) for v in values): continue
+                      bars[stamp] = [stamp,*[round(v,2) for v in values],int(q['volume'][i] or 0)]
+                  if not bars: return False
+                  days = sorted({t[:10] for t in bars})[-5:]
+                  rows = [bars[t] for t in sorted(bars) if t[:10] in days]
+                  path.write_text('[\n'+',\n'.join(json.dumps(b,separators=(',',':')) for b in rows)+'\n]')
+                  return True
+              except Exception as e:
+                  print(sym,str(e)[:95],flush=True)
+                  return False
+          print(len(active),'setups,',len(ipo),'IPOs,',len(symbols),'unique',flush=True)
+          with cf.ThreadPoolExecutor(5) as pool:
+              results = list(pool.map(load,symbols))
+          print(sum(results),'available,',len(results)-sum(results),'failed')
+          if not any(results): raise RuntimeError('No minute data')
+          for file in root.glob('*.json'):
+              if file.stem not in active|ipo: file.unlink()
+      - name: Publish candle files
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add setup-minutes
+          git diff --cached --quiet && exit 0
+          git commit -qm 'Update delayed setup candles'
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+          done
+          exit 1

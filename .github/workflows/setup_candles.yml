@@ -29,20 +29,25 @@ jobs:
           ist = timezone(timedelta(hours=5, minutes=30))
           cutoff = time.time() - 16*60
           active = set(json.loads(Path('data.json').read_text())['bars_map'])
-          ipo = {r['symbol'] for r in json.loads(Path('ipo-data.json').read_text())['rows']}
+          records = json.loads(Path('ipo-data.json').read_text())['rows']
+          ipo = {r['symbol'] for r in records}
+          sme = {r['symbol'] for r in records if r.get('board')=='SME'}
           symbols = sorted(active) + sorted(ipo-active)
           root = Path('setup-minutes')
           root.mkdir(exist_ok=True)
           local = threading.local()
-          def load(sym):
+          def load(sym,alternate=False):
               if not re.fullmatch(r'[A-Za-z0-9&_.-]+',sym): return False
               path = root/(sym+'.json')
               old = json.loads(path.read_text()) if path.exists() else []
+              if old and not alternate and sym not in sme and time.time()-datetime.strptime(old[-1][0],'%Y-%m-%d %H:%M').replace(tzinfo=ist).timestamp()<25*60: return True
               span = '1d' if old and old[-1][0][:10] == datetime.now(ist).date().isoformat() else '5d'
               if not hasattr(local,'session'): local.session = requests.Session(impersonate='chrome')
               time.sleep(.35)
               try:
-                  res = local.session.get('https://query1.finance.yahoo.com/v8/finance/chart/'+quote(sym+'.NS',safe=''),params={'interval':'1m','range':span},timeout=10)
+                  suffix = '-SM.NS' if (sym in sme) != alternate else '.NS'
+                  res = local.session.get('https://query1.finance.yahoo.com/v8/finance/chart/'+quote(sym+suffix,safe=''),params={'interval':'1m','range':span},timeout=10)
+                  if res.status_code == 404 and not alternate: return load(sym,True)
                   res.raise_for_status()
                   chart = res.json()['chart']['result'][0]
                   q = chart['indicators']['quote'][0]
@@ -54,7 +59,7 @@ jobs:
                       values = [q[k][i] for k in ('open','high','low','close')]
                       if not all(v and v>0 and math.isfinite(v) for v in values): continue
                       bars[stamp] = [stamp,*[round(v,2) for v in values],int(q['volume'][i] or 0)]
-                  if not bars: return False
+                  if not bars: return False if alternate else load(sym,True)
                   days = sorted({t[:10] for t in bars})[-5:]
                   rows = [bars[t] for t in sorted(bars) if t[:10] in days]
                   path.write_text('[\n'+',\n'.join(json.dumps(b,separators=(',',':')) for b in rows)+'\n]')

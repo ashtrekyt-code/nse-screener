@@ -1009,6 +1009,37 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
     @media(max-width:1080px){#ipoPanel .ipFacts{grid-template-columns:repeat(2,1fr)}}
     @media(max-width:580px){#ipoPanel .ipHead{align-items:flex-start}#ipoPanel .filter-bar>*{flex:1 1 42%}#ipoPanel .ipCard{padding:13px}#ipoPanel .ipRight{text-align:left}#ipoPanel .seg-btn{padding:7px 9px}}
 </style>
+<style>
+    #indexPanel{padding:0 0 34px;font-variant-numeric:tabular-nums;min-width:0}
+    #indexPanel [hidden], body:has(#indexPanel:not(.hidden)) :is(#meta,#meta+div,#meta+div+div){display:none!important}
+    #indexPanel .ixRow{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+    #indexPanel .ixBetween{justify-content:space-between;gap:10px}
+    #indexPanel .ixTools{display:flex;flex-direction:column;gap:12px;margin-bottom:16px}
+    #indexPanel .ixDim{font-size:11px;color:var(--text-2);line-height:1.6;font-weight:500}
+    #indexPanel :is(input,select){padding:9px 11px;font:600 12px var(--font-sans);max-width:100%}
+    #indexPanel .ixBtn{font:600 11px var(--font-sans);padding:7px 10px;cursor:pointer;border:1px solid var(--border);border-radius:8px;color:var(--text-2);background:var(--surface-2);white-space:nowrap}
+    #indexPanel .ixBtn:hover,#indexPanel .ixBtn:focus-visible{border-color:var(--gold);color:var(--text)}
+    #indexPanel .ixBtn[aria-pressed=true]{color:var(--gold);background:var(--gold-soft);border-color:var(--gold)}
+    #indexPanel .ixCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+    #indexPanel .ixCard{min-width:0;align-self:start;scroll-margin-top:220px}
+    #indexPanel .ixCard.wide{grid-column:1/-1}
+    #indexPanel .ixCard h3{font-size:16px;font-weight:750;letter-spacing:-.03em;margin:0}
+    #indexPanel .ixPrice{font-size:19px;font-weight:700;letter-spacing:-.025em}
+    #indexPanel .ixPrice span{font-size:13px;font-weight:600;letter-spacing:0}
+    #indexPanel .ixBar{border-top:1px solid var(--border);padding-top:10px;margin:10px 0 8px;gap:5px}
+    #indexPanel .ixBar button{padding:6px 8px}
+    #indexPanel .ixStats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));text-align:center;gap:3px;padding-top:11px;border-top:1px solid var(--border)}
+    #indexPanel .ixStats b{display:block;font-weight:650;line-height:1.7;font-size:12px}
+    #indexPanel .ixCanvas{width:100%;height:248px;display:block;cursor:crosshair;touch-action:pan-y;outline-offset:1px}
+    #indexPanel .wide .ixCanvas{height:420px}
+    #indexPanel .ixTape{min-height:20px;line-height:1.55;font-size:11px;font-weight:500;color:var(--text-2);margin:6px 0 0}
+    #indexPanel .ixUp{color:var(--up)}#indexPanel .ixDn{color:var(--down)}
+    #indexPanel .ixGold,#indexPanel a{color:var(--gold)}
+    #indexPanel .ixFoot{margin:14px 0 0;text-align:center}
+    #indexPanel .ixLegend{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:2px 0 8px;font-size:10px}
+    @media(max-width:1050px){#indexPanel .ixCards{grid-template-columns:minmax(0,1fr)}}
+    @media(max-width:570px){#indexPanel .fund-card{padding:12px}#indexPanel .ixBar button{padding:7px}#indexPanel .ixStats b{font-size:10px}#indexPanel .ixTools .filter-bar>*{flex:1 1 40%}#indexPanel .ixCanvas{height:215px}#indexPanel .wide .ixCanvas{height:320px}}
+</style>
 </head>
 <body>
   <header class="navbar">
@@ -1032,6 +1063,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
             <button class="mode-btn" data-mode="BLAST">Double Blast <span class="mode-cnt" id="m-blast">-</span></button>
       <button class="mode-btn" data-mode="SH">Shakeout <span class="mode-cnt" id="m-sh">-</span></button>
       <a class="mode-btn" href="https://markets.manasarora.com/" target="_blank" rel="noopener noreferrer" aria-label="Open market breadth dashboard">Market Breadth ↗</a>
+      <button class="mode-btn" data-mode="IDX">Sector Charts <span class="mode-cnt" id="m-idx">–</span></button>
       <button class="mode-btn" data-mode="SEC">Top Sectors <span class="mode-cnt" id="m-sec">-</span></button>
             <button class="mode-btn" data-mode="FUND">Fundamentals</button>
           </div>
@@ -1402,6 +1434,28 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
     <div class="more-wrap" id="moreWrap" style="display:none">
       <button type="button" class="more-btn" id="moreBtn">Load more</button>
     </div>
+    <section id="indexPanel" class="hidden" aria-labelledby="ixTitle">
+      <div class="fund-card ixTools">
+        <div class="ixRow ixBetween">
+          <h2 class="fund-title" id="ixTitle">Sector Charts <span id="ixTotal" class="ixDim"></span></h2>
+          <span id="ixTime" class="ixDim" role="status">Loading index prices…</span>
+        </div>
+        <div class="ixRow ixBetween"><div id="ixGroups" role="group" aria-label="Index groups" class="ixRow"></div>
+          <div class="ixRow filter-bar">
+            <input type="search" id="ixSearch" placeholder="Search indices or BNF" aria-label="Search indices">
+            <select id="ixSort" aria-label="Sort indices"><option value="priority">Featured first</option><option value="name">Name A–Z</option><option value="1">Day gainers</option><option value="-1">Day losers</option><option value="5">1 week ↓</option><option value="21">1 month ↓</option><option value="63">3 months ↓</option><option value="252">1 year ↓</option></select>
+          </div>
+        </div>
+        <div class="ixRow ixBetween">
+          <div class="ixRow"><strong class="ixDim">All charts</strong><div class="ixRow" id="ixAllTf" role="group" aria-label="Set timeframe for all charts"></div></div>
+          <div class="ixRow"><button type="button" id="ixAverages" aria-pressed="true" class="ixBtn">Moving averages</button><button type="button" id="ixFast" aria-pressed="false" class="ixBtn">Intraday available</button></div>
+        </div>
+        <div class="ixDim" id="ixSummary" aria-live="polite"></div>
+      </div>
+      <div class="ixCards" id="ixCards"></div>
+      <div class="ixFoot"><button type="button" class="more-btn" id="ixMore" hidden>Show more</button></div>
+      <div class="ixDim ixFoot"><a href="https://www.niftyindices.com/reports/daily-reports" target="_blank" rel="noopener">NSE Indices</a> · Daily reports and aggregated weeks and months · Yahoo Finance intraday bars delayed at least 15 min · IST<br>Returns use 1, 5, 21, 63 and 252 trading sessions. Prices and averages use the selected timeframe. An unfinished week or month includes the latest reported close.</div>
+    </section>
     <section class="fund-panel hidden" id="ipoPanel" aria-labelledby="ipoTitle">
       <div class="fund-card ipTools">
         <div class="ipHead"><h2 class="fund-title" id="ipoTitle">IPO Setup <span class="ipDim">Last 2 years</span></h2><span id="ipoUpdate" class="ipDim" aria-live="polite">Loading IPO data…</span></div>
@@ -1479,6 +1533,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
 
   <div class="toast" id="toast"></div>
 
+  <script src="./index-charts.js?v=b07735c"></script>
   <script src="./ipo.js?v=ef6bd20"></script>
   <script>
     const PAGE_SIZE = 24;
@@ -3144,7 +3199,7 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
 })();
     function render(resetPage = true) {
       const rev=++sortRevision;
-      if (activeMode === 'IPO') return;
+      if (activeMode === 'IPO' || activeMode === 'IDX') return;
       if (activeMode === 'BR') {paintBreadth(breadthPayload);return;}
       if (activeMode === "BLAST") { renderDoubleBlast(); return; }
       if (activeMode === "FUND") return;
@@ -3912,12 +3967,14 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
         });
         const isFund = activeMode === "FUND",isBreadth=activeMode==='BR';
         document.getElementById('breadthPanel').classList.toggle('hidden',!isBreadth);
-        const isIPO = activeMode === 'IPO';
+        const isIPO = activeMode === 'IPO', isIndex = activeMode === 'IDX';
+        document.getElementById('indexPanel').classList.toggle('hidden',!isIndex);
+        if(isIndex) window.indexCharts?.open();
         document.getElementById('ipoPanel').classList.toggle('hidden', !isIPO);
-        document.getElementById('rsPeriod').classList.toggle('hidden', isIPO);
+        document.getElementById('rsPeriod').classList.toggle('hidden', isIPO || isIndex);
         const isBlast = activeMode === 'BLAST';
         document.getElementById('blastPanel').classList.toggle('hidden', !isBlast);
-        ["grid", "moreWrap", "copySplit", "layoutBtn"].forEach(id => document.getElementById(id).classList.toggle("hidden", isFund || isBreadth || isBlast || isIPO));
+        ["grid", "moreWrap", "copySplit", "layoutBtn"].forEach(id => document.getElementById(id).classList.toggle("hidden", isFund || isBreadth || isBlast || isIPO || isIndex));
         if(isIPO) window.ipoScreen?.open();
         document.getElementById("fundPanel").classList.toggle("hidden", !isFund);
         if (isFund) { loadFundIndex(); document.getElementById("fundSearch").focus(); return; }
@@ -4401,6 +4458,8 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
       }catch(_){offline=true;if(!lastSnapshot)document.getElementById('meta').textContent='Waiting for scan';}
       finally{busy=false;showAge();tickRefresh()}
     }
+    if (location.hash === '#sector-charts') document.querySelector('[data-mode="IDX"]').click();
+    else window.indexCharts?.init();
     if (location.hash === '#ipo-setup') document.querySelector('[data-mode="IPO"]').click();
     else window.ipoScreen?.init();
     if (location.hash === '#double-blast') document.querySelector('[data-mode="BLAST"]').click();

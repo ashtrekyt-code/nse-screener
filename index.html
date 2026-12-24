@@ -1047,6 +1047,9 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
 .setup-intervals button[aria-pressed=true]{background:#53d6b4;color:#09171c;border-color:#53d6b4}
 .setup-stamp{font-size:11px;color:var(--text-2);line-height:1.5}.setup-stamp:empty{display:none}.setup-alt{min-width:0;width:100%}
 </style>
+<style>
+.mtBadge{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;color:var(--text-2);font-size:11px;padding:7px 2px;line-height:1.5;font-variant-numeric:tabular-nums;white-space:normal}.mtBadge strong{font-size:12px;color:var(--text)}.mtBadge span{font-weight:600}#mtControls input,#mtControls select{border:1px solid var(--border);background:var(--surface-2);color:var(--text);padding:6px 8px;font-size:12px;border-radius:6px}#mtControls input{box-sizing:border-box}#mtControls{max-width:100%}
+</style>
 </head>
 <body>
   <header class="navbar">
@@ -1101,6 +1104,15 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
         </div>
       </div>
 
+      <div class="filter-bar" id="mtControls" style="margin:6px 0;gap:7px">
+        <strong style="font-size:12px">MTF / free float %</strong>
+        <select id="mtSource" aria-label="MTF source"><option value="">IndiaMTF first · NSE fallback</option><option value="india">IndiaMTF only</option><option value="nse">NSE estimates only</option></select>
+        <input type="number" id="mtLow" aria-label="Minimum MTF percentage" min="0" max="100" step="any" placeholder="Min %" style="width:85px">
+        <input type="number" id="mtHigh" aria-label="Maximum MTF percentage" min="0" max="100" step="any" placeholder="Max %" style="width:85px">
+        <select id="mtTrend" aria-label="MTF direction"><option value="">All trends</option><option value="1">Increasing</option><option value="-1">Decreasing</option><option value="0">Unchanged</option><option value="known">With MTF %</option><option value="missing">Unavailable %</option></select>
+        <button class="icon-btn" id="mtReset" type="button">Reset MTF</button>
+        <span id="mtStatus" style="font-size:11px;color:var(--text-2)" role="status">Loading MTF…</span><a href="https://indiamtf.com/screener" target="_blank" rel="noopener" style="font-size:11px;color:var(--up)">IndiaMTF ↗</a>
+      </div>
       <!-- 1. Volume Footprint Filter Bar -->
       <div class="filter-bar hidden" id="boBar" style="flex-wrap:wrap">
         <div id="boTypes" style="display:flex;flex-wrap:wrap;gap:5px"></div>
@@ -1541,7 +1553,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
   <div class="toast" id="toast"></div>
 
   <script src="./index-charts.js?v=b07735c"></script>
-  <script src="./ipo.js?v=561329d"></script>
+  <script src="./ipo.js?v=093ff57"></script>
   <script>
     const PAGE_SIZE = 24;
     let barsMap = {};
@@ -1799,6 +1811,78 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
     }
 
         // Chart intervals are independent of the signal and the scanner filters.
+    // MTF is an end-of-day snapshot independent of the selected candle interval.
+    let mtIndia=null,mtNse=null,mtReport=null,mtBusy=false;
+    const mtEl=id=>document.getElementById('mt'+id), mtInputs=['Low','High','Trend','Source'].map(mtEl);
+    const mtActive=()=>mtInputs.some(x=>x.value!=='');
+    const mtDate=s=>new Date(s+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'2-digit',timeZone:'UTC'});
+    function mtValue(sym){
+      const choice=mtEl('Source').value;
+      const i=mtIndia?.rows?.[sym],n=mtNse?.rows?.[sym];
+      const india=choice==='india'||(!choice&&(i?.[4]!=null||(!n?.[2]&&i)));
+      const report=india?mtIndia:mtNse;
+      const [qty,prev,float,asof,ratio,src]=(india?i:n)||[];
+      const source=india?'IndiaMTF '+({N:'NSE',B:'BSE','N+B':'NSE+BSE'}[src]||''):'NSE est.';
+      return {qty,prev,float,asof,source,report,pct:india?(ratio??null):(float>0?qty*100/float:null),sign:prev!=null?Math.sign(qty-prev):null};
+    }
+    window.mtfPass=function(sym){
+      if(!mtActive())return true;
+      const [min,max,trend,source]=mtInputs.map(x=>x.value),{pct,sign}=mtValue(sym);
+      if(source&&trend!=='missing'&&mtValue(sym).qty==null)return false;
+      if(min!==''&&(pct==null||pct<+min))return false;
+      if(max!==''&&(pct==null||pct>+max))return false;
+      if(trend==='known')return pct!=null;
+      if(trend==='missing')return pct==null;
+      return !trend||String(sign)===trend;
+    };
+    function mtPaint(el){
+      const {qty,prev,float,asof,pct,sign,source,report}=mtValue(el.dataset.mtfStock);
+      const num=n=>n.toLocaleString('en-IN');
+      el.replaceChildren();
+      const label=document.createElement('strong');
+      label.textContent='MTF · '+(pct==null?'—':(pct>0&&pct<.01?'<0.01':pct.toFixed(2))+'% of free float');
+      el.append(label);
+      if(!mtReport){el.append(' · Awaiting report');return;}
+      if(qty==null){el.append(' · No data for this stock');return;}
+      const trend=document.createElement('span');
+      trend.style.color=sign===1?'#d99542':sign===-1?'var(--up)':'var(--text-2)';
+      trend.textContent=sign==null?'Prior unavailable':sign===0?'Unchanged':(sign>0?'↑ Increasing':'↓ Decreasing')+' ('+(sign>0?'+':'−')+num(Math.abs(qty-prev))+' shares)';
+      el.append(trend,source+' · '+mtDate(report.date));
+      el.title=num(qty)+' financed shares · '+(float?num(float)+' estimated float shares as of '+asof:pct==null?'Float unavailable':'IndiaMTF share of public float')+' · Previous report '+report.previous+(prev==null?' unavailable':' · '+num(prev)+' financed shares');
+    }
+    function mtBadge(symbol){const el=document.createElement('div');el.className='mtBadge';el.dataset.mtfStock=symbol;mtPaint(el);return el;}
+    function mtStatus(){
+      if(!mtReport)return;
+      const [lo,hi]=mtInputs;
+      const invalid=!lo.validity.valid||!hi.validity.valid||(lo.value&&hi.value&&+lo.value>+hi.value);
+      mtEl('Status').textContent=invalid?'Use 0–100%, with min ≤ max':[mtIndia?'IndiaMTF '+mtDate(mtIndia.date):'IndiaMTF unavailable',mtNse?'NSE est. '+mtDate(mtNse.date):'NSE unavailable',mtActive()?'Filtered':''].filter(Boolean).join(' · ');
+    }
+    function mtApply(){
+      mtStatus();
+      if(activeMode==='IPO')window.ipoScreen?.mtfRefresh();
+      else if(lastSnapshot)render(true);
+    }
+    mtInputs.forEach(x=>x.addEventListener('input',mtApply));
+    mtEl('Reset').onclick=()=>{mtInputs.forEach(x=>x.value='');mtApply()};
+    async function loadMtf(){
+      if(mtBusy||document.hidden)return;
+      mtBusy=true;
+      try{
+        async function read(path,old){
+          try{const r=await fetch(path,{cache:'no-cache',signal:AbortSignal.timeout(18000)});
+          if(r.ok){const d=await r.json();if(d.rows&&d.date&&d.previous)return d;}}catch{}
+          return old;
+        }
+        [mtIndia,mtNse]=await Promise.all([read('./india-mtf.json',mtIndia),read('./mtf.json',mtNse)]);
+        mtReport=mtIndia||mtNse;if(!mtReport)throw Error();mtStatus();
+        document.querySelectorAll('[data-mtf-stock]').forEach(mtPaint);
+        if(mtActive())mtApply();
+      }catch{mtEl('Status').textContent=mtReport?'Refresh failed · '+mtDate(mtReport.date):'MTF report unavailable';}
+      finally{mtBusy=false;mtInputs.forEach(x=>x.disabled=!mtReport);}
+    }
+    mtInputs.forEach(x=>x.disabled=true);
+    loadMtf();setInterval(loadMtf,15*60000);
+
     const setupViews = new Map();
     const minuteCache = new Map();
     function minuteHistory(symbol) {
@@ -1839,7 +1923,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
       const bar=document.createElement('div'), note=document.createElement('div');
       bar.className='setup-intervals';bar.setAttribute('role','group');bar.setAttribute('aria-label',symbol+' chart timeframe');
       note.className='setup-stamp';note.setAttribute('role','status');
-      (tape||original).before(bar,note);
+      (tape||original).before(mtBadge(symbol),bar,note);
       let token=0,extra,shown=base;
       function mark(tf){for(const b of bar.children)b.setAttribute('aria-pressed',String(b.value===tf));}
       function reset(){
@@ -3427,6 +3511,7 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
         else filteredRows = list;
       }
 
+      if(activeMode!=='SEC'&&mtActive())filteredRows=filteredRows.filter(row=>window.mtfPass(row.symbol));
       const order=document.getElementById(activeMode.toLowerCase()+'SortFilter')?.value;
       if(order==='capUp'||order==='capDown'){
         const pending=[...new Set(filteredRows.map(r=>r.symbol))].filter(s=>!capValues.has(s));
@@ -3606,6 +3691,7 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
         needsCap && blastMarketCap(symbol) == null && !blastExtraCaps.has(symbol) && !blastPendingCaps.has(symbol));
       if (pending.length) fillBlastCaps(pending).catch(console.error);
       const matches = searched.filter(row => {
+        if(!window.mtfPass(row.symbol))return false;
         const cap = blastMarketCap(row.symbol);
         return capFilter === 'all' || (cap > 0 && (capFilter === 'under' ? cap < 500 : cap >= 500));
       });
@@ -3639,7 +3725,7 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
         chart.target = '_blank';
         chart.rel = 'noopener noreferrer';
         chart.textContent = row.symbol;
-        stock.append(chart, ' ' + row.name);
+        stock.append(chart, ' ' + row.name,mtBadge(row.symbol));
         tr.append(stock);
         const latest = row.streaks.at(-1);
         const cap = blastMarketCap(row.symbol);
@@ -4054,6 +4140,7 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
         document.querySelectorAll("#modeSwitch button[data-mode]").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         activeMode = btn.dataset.mode;
+        mtEl('Controls').classList.toggle('hidden',['FUND','SEC','IDX','BR'].includes(activeMode));
         Object.entries(MODE_BARS).forEach(([m, barId]) => {
           document.getElementById(barId).classList.toggle("hidden", m !== activeMode);
         });

@@ -1,0 +1,50 @@
+name: IndiaMTF daily snapshot
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '51 0,5,12,18 * * *'
+permissions:
+  contents: write
+concurrency: india-mtf
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate IndiaMTF stock data
+        shell: python
+        run: |
+          import json,urllib.request,datetime,pathlib,math
+          source='https://indiamtf.com/history/scrip_trends.json'
+          data=json.load(urllib.request.urlopen(source,timeout=45))
+          date=datetime.date.fromisoformat(data['as_of'])
+          prev=datetime.date.fromisoformat(data['windows']['1d']['ref'])
+          assert prev<date
+          rows={}
+          for row in data['rows']:
+              symbol=row.get('s')
+              pct=row.get('mff')
+              qty=row.get('q')
+              delta=(row.get('w') or {}).get('1d') or {}
+              change=delta.get('q') if delta.get('ref')==prev.isoformat() else None
+              if not symbol or qty is None or qty<0: continue
+              if pct is not None and not 0<=pct<=100: pct=None
+              rows[symbol]=[qty,qty-change if change is not None else None,None,None,pct,row.get('src')]
+          n=sum(r[4] is not None for r in rows.values())
+          print('IndiaMTF',date,prev,len(rows),'stocks',n,'ratios',flush=True)
+          assert n>500
+          path=pathlib.Path('india-mtf.json')
+          if path.exists(): assert json.loads(path.read_text())['date']<=str(date)
+          path.write_text(json.dumps(dict(date=str(date),previous=str(prev),rows=rows,source=source),sort_keys=True,allow_nan=False))
+      - name: Publish report
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add india-mtf.json
+          git diff --cached --quiet && exit 0
+          git commit -qm 'Refresh IndiaMTF funded shares and free float percentages'
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+          done
+          exit 1

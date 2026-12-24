@@ -1,0 +1,48 @@
+name: MTF free float
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: mtf-report
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q yfinance
+      - name: Read NSE reports and float shares
+        shell: python
+        run: |
+          import io, csv, zipfile, json, math, time, re
+          from datetime import datetime, timedelta, timezone
+          from pathlib import Path
+          from concurrent.futures import ThreadPoolExecutor
+          import yfinance as yf
+          from curl_cffi import requests
+          today = datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+          def reports():
+              for i in range(15):
+                  day = today - timedelta(days=i)
+                  if day.weekday()>4: continue
+                  url = 'https://nsearchives.nseindia.com/archives/equities/margin/Margintrdg_'+day.strftime('%d%m%y')+'.zip'
+                  try:
+                      r = requests.get(url, impersonate='chrome',timeout=18)
+                      if r.status_code==404: continue
+                      r.raise_for_status()
+                      z = zipfile.ZipFile(io.BytesIO(r.content))
+                      raw = z.read(next(n for n in z.namelist() if n.lower().endswith('.csv'))).decode('utf-8-sig',errors='replace')
+                      rows = list(csv.reader(io.StringIO(raw)))
+                      print(day,len(rows),rows[:10],rows[-2:],flush=True)
+                      yield day.isoformat(),rows
+                  except Exception as e:
+                      print(day,str(e)[:120])
+          def floating(sym):
+              try:
+                  info=yf.Ticker(sym+'.NS').get_info()
+                  return info.get('floatShares'),info.get('sharesOutstanding')
+              except Exception:
+                  return None,None
+          day,rows=next(reports())
+          for sym in ['RELIANCE','SBIN','SETL','TCS']:
+              print(sym,floating(sym),flush=True)

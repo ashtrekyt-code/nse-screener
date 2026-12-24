@@ -17,7 +17,8 @@ jobs:
         run: |
           import json,urllib.request,datetime,pathlib,math
           source='https://indiamtf.com/history/scrip_trends.json'
-          data=json.load(urllib.request.urlopen(source,timeout=45))
+          request=urllib.request.Request(source,headers={'User-Agent':'NSE-Screener/1.0 (+https://github.com/ashtrekyt-code/nse-screener)','Accept':'application/json'})
+          data=json.load(urllib.request.urlopen(request,timeout=45))
           date=datetime.date.fromisoformat(data['as_of'])
           prev=datetime.date.fromisoformat(data['windows']['1d']['ref'])
           assert prev<date

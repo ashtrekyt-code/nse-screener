@@ -1400,16 +1400,19 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
           <option value="85">RS ≥ 85</option>
           <option value="90">RS ≥ 90</option>
         </select>
-        <select id="trPatternFilter">
+        <select aria-label="Tight range pattern" id="trPatternFilter">
           <option value="ALL">Pattern: Any</option>
           <option value="INSIDE">Inside Bar (ID/IW/IM)</option>
           <option value="NR7">Daily NR7</option>
           <option value="3WT">Weekly 3WT</option>
         </select>
-        <select id="trSpreadFilter">
+        <select aria-label="Maximum close spread" id="trSpreadFilter">
           <option value="100">Close Spread: Any</option>
           <option value="2.5">Spread ≤ 2.5%</option>
           <option value="1.5">Spread ≤ 1.5% (Laser)</option>
+        </select>
+        <select id="trBoxFilter" aria-label="Maximum box range" title="Highest high minus lowest low, divided by the lowest low, across the setup">
+          <option value="100">Box range: Any</option><option value="2">Box ≤ 2%</option><option value="3">Box ≤ 3%</option><option value="4">Box ≤ 4%</option><option value="5">Box ≤ 5%</option><option value="8">Box ≤ 8%</option>
         </select>
         <select id="trSortFilter">
           <option value="multi">Sort: Multi-TF & RS</option>
@@ -1797,6 +1800,7 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
         legendHtml = `<span style="color:var(--sma50)">— 50 SMA</span><span style="color:var(--vol-avg)">— 50-bar Vol</span>`;
       }
 
+      if(mode==='TR'&&bars.length<50)legendHtml='<span>Volume · '+bars.length+' bars</span>';
       el.innerHTML = `
         <div class="tape-left">
           <strong>${fmtDateShort(b[0])}</strong>
@@ -1957,13 +1961,13 @@ body{font-feature-settings:"tnum" 1,"lnum" 1}
         button.onclick=()=>change(tf);bar.append(button);
       }
       mark(base);
-      const saved=setupViews.get(key);
+      const saved=screen==='TR'?null:setupViews.get(key);
       if(saved&&saved!==base)requestAnimationFrame(()=>{if(original.isConnected&&!token)change(saved)});
     };
 
 function attachChart(wrap, tapeEl, row, mode, activeTrTfGetter) {
       const allBars = getBars(row);
-      if(mode!=='VIEW')window.setupIntervals(wrap,tapeEl,row.symbol,allBars||[],'D',mode,row.bo?.level??row.pivot??row.resistance??row.ep_high??row.event_close);
+      if(mode!=='VIEW')window.setupIntervals(wrap,tapeEl,row.symbol,row.trDaily||allBars||[],row.trBase||'D',mode,row.trLevel??row.bo?.level??row.pivot??row.resistance??row.ep_high??row.event_close);
       if (!allBars || !allBars.length) {
         wrap.innerHTML = `<div class="chart-fallback">Chart candles missing in data.json.<br/>Run the GitHub Action workflow once.</div>`;
         return;
@@ -2804,8 +2808,7 @@ function attachChart(wrap, tapeEl, row, mode, activeTrTfGetter) {
       const accentEl = card.querySelector(".card-accent");
       const kpiStrip = card.querySelector(".kpi-strip");
       const footMeta = card.querySelector(".foot-meta");
-      const chartWrap = card.querySelector(".chart-canvas-wrap");
-      const tapeEl = card.querySelector(".tape-readout");
+      
 
       function populateTrMetrics(tf) {
         const obj = row[tf.toLowerCase()] || row.monthly || row.weekly || row.daily;
@@ -2813,20 +2816,30 @@ function attachChart(wrap, tapeEl, row, mode, activeTrTfGetter) {
         accentEl.className = `card-accent accent-${tf}`;
         const dSign = obj.dist_high_pct > 0 ? "+" : "";
         kpiStrip.innerHTML = `
-          <div class="kpi"><div class="kpi-k">Close Spread</div><div class="kpi-v up">${obj.close_spread}%</div></div>
+          <div class="kpi"><div class="kpi-k">${tfLabels[tf]} · Close Spread</div><div class="kpi-v up">${obj.close_spread}%</div></div>
           <div class="kpi"><div class="kpi-k">Box Range</div><div class="kpi-v">${obj.box_range}%</div></div>
           <div class="kpi"><div class="kpi-k">Range Ratio</div><div class="kpi-v">${obj.atr_ratio}× avg</div></div>
           <div class="kpi"><div class="kpi-k">Breakout High</div><div class="kpi-v">₹${fmtCompact(obj.box_high)} (${dSign}${obj.dist_high_pct}%)</div></div>
         `;
         footMeta.innerHTML = `
+          <span>${obj.bars} ${tf.toLowerCase()} bars from ${fmtDateShort(obj.start_date)}</span><span>·</span>
           <span>${tf} Vol: <strong>${obj.vol_ratio}×</strong> avg</span>
           <span>·</span><span>Box Low ₹${fmtCompact(obj.box_low)}</span>
           <span>·</span><span>52WH <strong>${row.from_52w_high_pct}%</strong></span>
         `;
       }
 
+      function mountTight(){
+        const zone=card.querySelector('.chart-zone');
+        zone.querySelectorAll('.chart-canvas-wrap').forEach(el=>{observer.unobserve(el);el._cleanup?.()});
+        zone.innerHTML='<div class="tape-readout"></div><div class="chart-canvas-wrap"></div>';
+        const daily=getBars(row),base=selectedTf[0],bars=groupCandles(daily,base);
+        const selected=row[selectedTf.toLowerCase()];
+        const view={...row,bars,sma50:calcSmaArr(bars,50),trDaily:daily,trBase:base,trLevel:selected.box_high};
+        attachChart(zone.lastElementChild,zone.firstElementChild,view,'TR',()=>selectedTf);
+      }
       populateTrMetrics(selectedTf);
-      attachChart(chartWrap, tapeEl, row, "TR", () => selectedTf);
+      mountTight();
 
       card.querySelectorAll(".tf-chip-btn").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -2835,7 +2848,7 @@ function attachChart(wrap, tapeEl, row, mode, activeTrTfGetter) {
             b.className = `tf-chip-btn ${b.dataset.cardTf === selectedTf ? "active-" + selectedTf : ""}`;
           });
           populateTrMetrics(selectedTf);
-          if (chartWrap._drawFn) chartWrap._drawFn(-1);
+          mountTight();
         });
       });
 
@@ -3167,14 +3180,25 @@ function attachChart(wrap, tapeEl, row, mode, activeTrTfGetter) {
       const minRS = Number(document.getElementById("trRsFilter").value);
       const pat = document.getElementById("trPatternFilter").value;
       const maxSpread = Number(document.getElementById("trSpreadFilter").value);
-      return trRows.filter(r => {
-        if (q && !`${r.symbol} ${r.name || ""} ${r.sector || ""}`.toUpperCase().includes(q)) return false;
-        if ((r.rs_rating ?? 0) < minRS) return false;
-        if (pat === "INSIDE" && !((r.daily && r.daily.inside) || (r.weekly && r.weekly.inside) || (r.monthly && r.monthly.inside))) return false;
-        if (pat === "NR7" && !(r.daily && r.daily.nr7)) return false;
-        if (pat === "3WT" && !(r.weekly && String(r.weekly.tag || "").includes("3WT"))) return false;
-        if (maxSpread < 100 && (r.min_close_spread ?? 99) > maxSpread) return false;
-        return true;
+      const maxBox=Number(document.getElementById('trBoxFilter').value);
+      const order=document.getElementById('trSortFilter').value;
+      return trRows.flatMap(r=>{
+        if(q&&![r.symbol,r.name,r.sector].join(' ').toUpperCase().includes(q))return [];
+        if((r.rs_rating??0)<minRS||!window.mtfPass(r.symbol))return [];
+        const tfs=r.tfs.filter(tf=>{
+          const obj=r[tf.toLowerCase()];
+          if(!obj||obj.close_spread>maxSpread||obj.box_range>maxBox)return false;
+          if(pat==='INSIDE')return obj.inside;
+          if(pat==='NR7')return tf==='DAILY'&&obj.nr7;
+          if(pat==='3WT')return tf==='WEEKLY'&&obj.tag.includes('3WT');
+          return true;
+        });
+        if(!tfs.length)return [];
+        const field=order==='spread'?'close_spread':'box_range';
+        const best=tfs.reduce((a,b)=>r[a.toLowerCase()][field]<=r[b.toLowerCase()][field]?a:b);
+        const primary_tf=tfs.includes(trTfFilter)?trTfFilter:best;
+        const obj=r[primary_tf.toLowerCase()];
+        return [{...r,tfs,primary_tf,tf_count:tfs.length,min_close_spread:obj.close_spread,min_box_range:obj.box_range}];
       });
     }
 
@@ -4189,7 +4213,7 @@ return d=>{if(!d?.breadth?.stocks?.length||d.breadth.stocks.length<d.universe_co
       "htfSearch", "htfPoleFilter", "htfDepthFilter", "htfSortFilter",
       "epSearch", "epGainFilter", "epVolFilter", "epDaysFilter", "epSortFilter",
       "hrSearch", "hrTouchFilter", "hrRsFilter", "hrSortFilter",
-      "trSearch", "trRsFilter", "trPatternFilter", "trSpreadFilter", "trSortFilter",
+      "trSearch", "trRsFilter", "trPatternFilter", "trSpreadFilter", "trBoxFilter", "trSortFilter",
       "bpSearch", "bpLookbackFilter", "bpCloseFilter", "bpMinFilter", "bpSortFilter",
       "secSearch", "secSupportFilter", "secSortFilter"
     ].forEach(id => {

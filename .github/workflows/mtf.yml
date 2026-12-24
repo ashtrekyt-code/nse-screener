@@ -1,6 +1,9 @@
 name: MTF free float
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '37 14,17,21 * * 1-6'
+    - cron: '17 3 * * 1-6'
 permissions:
   contents: write
 concurrency: mtf-report
@@ -33,7 +36,7 @@ jobs:
                       z = zipfile.ZipFile(io.BytesIO(r.content))
                       raw = z.read(next(n for n in z.namelist() if n.lower().endswith('.csv'))).decode('utf-8-sig',errors='replace')
                       rows = list(csv.reader(io.StringIO(raw)))
-                      print(day,len(rows),rows[10:18],rows[29:30],flush=True)
+                      print(day,len(rows),flush=True)
                       yield day.isoformat(),rows
                   except Exception as e:
                       print(day,str(e)[:120])
@@ -57,9 +60,44 @@ jobs:
                   list(pool.map(update,symbols))
               print('Float estimates',len(cache),flush=True)
               cachefile.write_text(json.dumps(cache,sort_keys=True,indent=1))
-          day,rows=next(reports())
-          symbols=sorted(set(json.loads(Path('data.json').read_text())['bars_map'])|{r['symbol'] for r in json.loads(Path('ipo-data.json').read_text())['rows'] if r['board']!='SME'})
+          def positions(rows):
+              start=next(i for i,r in enumerate(rows) if len(r)>3 and r[0].strip().lower()=='symbol' and 'qty fin' in r[2].lower())
+              result={}
+              amount=0.0
+              for r in rows[start+1:]:
+                  if len(r)<4: continue
+                  sym=r[0].strip().upper()
+                  if not sym or sym.startswith('TOTAL'): continue
+                  if not re.fullmatch('[A-Z0-9&_.-]+',sym): continue
+                  try:
+                      qty=int(r[2].strip().replace(',',''))
+                      val=float(r[3].strip().replace(',',''))
+                  except ValueError: continue
+                  if qty<0: continue
+                  amount+=val
+                  result[sym]=result.get(sym,0)+qty
+              expected=float(next(r[2] for r in rows[:start] if len(r)>2 and 'net scripwise outstanding' in r[1].lower()).replace(',',''))
+              print(len(result),'symbols',amount,'vs',expected,rows[-6:-2],flush=True)
+              if len(result)<500 or abs(amount-expected)>max(30,expected*.001): raise ValueError('NSE total mismatch')
+              return result
+          feed=reports()
+          day,current=next(feed)
+          previous,prior=next(feed)
+          current,prior=positions(current),positions(prior)
+          path=Path('mtf.json')
+          if path.exists() and json.loads(path.read_text())['date']>day: raise ValueError('Older snapshot')
+          symbols=sorted(s for s in current if not s.isdigit())
           refresh(symbols)
+          values={}
+          for s,q in current.items():
+              f,date=cache.get(s,(None,None))
+              if date and date<(today-timedelta(days=40)).isoformat(): f=None
+              if f and q>f: f=None
+              values[s]=[q,prior.get(s),f,date]
+          n=sum(bool(x[2]) for x in values.values())
+          print('MTF ratios',n,'of',len(values),'date',day,previous,flush=True)
+          if n<200: raise ValueError('Insufficient float estimates')
+          path.write_text(json.dumps(dict(date=day,previous=previous,rows=values),sort_keys=True))
       - name: Publish report
         run: |
           git config user.name 'github-actions[bot]'

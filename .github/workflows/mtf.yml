@@ -13,6 +13,9 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 2
       - run: pip install -q yfinance
       - name: Read NSE reports and float shares
         shell: python
@@ -67,7 +70,7 @@ jobs:
               for r in rows[start+1:]:
                   if len(r)<4: continue
                   sym=r[0].strip().upper()
-                  if not sym or sym.startswith('TOTAL'): continue
+                  if not sym or sym in ('TOTALS','GRAND TOTAL'): continue
                   if not re.fullmatch('[A-Z0-9&_.-]+',sym): continue
                   try:
                       qty=int(r[2].strip().replace(',',''))
@@ -102,10 +105,12 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add mtf*.json
+          git add mtf-float.json mtf.json
           git diff --cached --quiet && exit 0
           git commit -qm 'Refresh MTF and float estimates'
           for i in 1 2 3; do
-            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            git fetch origin main
+            git rebase FETCH_HEAD || { git rebase --abort; exit 1; }
+            git push origin HEAD:main && exit 0
           done
           exit 1

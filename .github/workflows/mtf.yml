@@ -33,16 +33,41 @@ jobs:
                       z = zipfile.ZipFile(io.BytesIO(r.content))
                       raw = z.read(next(n for n in z.namelist() if n.lower().endswith('.csv'))).decode('utf-8-sig',errors='replace')
                       rows = list(csv.reader(io.StringIO(raw)))
-                      print(day,len(rows),rows[:10],rows[-2:],flush=True)
+                      print(day,len(rows),rows[10:18],rows[29:30],flush=True)
                       yield day.isoformat(),rows
                   except Exception as e:
                       print(day,str(e)[:120])
           def floating(sym):
               try:
+                  time.sleep(.28)
                   info=yf.Ticker(sym+'.NS').get_info()
                   return info.get('floatShares'),info.get('sharesOutstanding')
               except Exception:
                   return None,None
+          cachefile=Path('mtf-float.json')
+          cache=json.loads(cachefile.read_text()) if cachefile.exists() else {}
+          def update(sym):
+              old=cache.get(sym)
+              if old and old[1] >= (today-timedelta(days=14)).isoformat(): return
+              f,total=floating(sym)
+              if f and total and 0<f<=total: cache[sym]=[int(f),today.isoformat()]
+          def refresh(symbols):
+              if symbols: update(symbols[0])
+              with ThreadPoolExecutor(5) as pool:
+                  list(pool.map(update,symbols))
+              print('Float estimates',len(cache),flush=True)
+              cachefile.write_text(json.dumps(cache,sort_keys=True,indent=1))
           day,rows=next(reports())
-          for sym in ['RELIANCE','SBIN','SETL','TCS']:
-              print(sym,floating(sym),flush=True)
+          symbols=sorted(set(json.loads(Path('data.json').read_text())['bars_map'])|{r['symbol'] for r in json.loads(Path('ipo-data.json').read_text())['rows'] if r['board']!='SME'})
+          refresh(symbols)
+      - name: Publish report
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add mtf*.json
+          git diff --cached --quiet && exit 0
+          git commit -qm 'Refresh MTF and float estimates'
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+          done
+          exit 1

@@ -120,7 +120,7 @@ window.ipoScreen = (() => {
     });
     const query=$('ipoQuery').value.trim().toUpperCase(),board=$('ipoBoard').value,
       days=$('ipoAge').value, kind=$('ipoKind').value, listing=$('ipoListing').value;
-    const filtered=pool.filter(({r,gain,age})=>(!query||(r.name+' '+r.symbol).toUpperCase().includes(query))&&
+    const filtered=pool.filter(({r,gain,age})=>(!window.mtfPass||window.mtfPass(r.symbol))&&(!query||(r.name+' '+r.symbol).toUpperCase().includes(query))&&
       (!board||r.board===board)&&(!days||age<=+days)&&(!listing||(listing==='up'?gain>0:listing==='down'?gain<0:gain===0)));
     for(const x of filtered){
       const {f,end,a}=x;
@@ -179,5 +179,5 @@ window.ipoScreen = (() => {
   $('ipoMore').onclick=()=>{shown+=12;renderCards()};
   setInterval(()=>{if(!document.hidden&&!panel.classList.contains('hidden'))refresh()},60000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!panel.classList.contains('hidden'))refresh()});
-  return {open:()=>refresh(true),init:()=>refresh()};
+  return {mtfRefresh:()=>{if(payload)render()},open:()=>refresh(true),init:()=>refresh()};
 })();

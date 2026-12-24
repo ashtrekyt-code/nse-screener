@@ -829,8 +829,9 @@ def analyze_tight_range(symbol: str, name: str, df: pd.DataFrame) -> dict | None
     d_atr_r = (float(d_rng.tail(3).mean()) / adr20) if adr20 > 0 else 1.0
     sp4, br4, bh4, bl4 = box_metrics(df.tail(4))
     sp3, br3, bh3, bl3 = box_metrics(df.tail(3))
-    inside_d = float(high.iloc[-1]) <= float(high.iloc[-2]) * 1.002 and float(low.iloc[-1]) >= float(low.iloc[-2]) * 0.998
-    nr7 = float(d_rng.iloc[-1]) <= float(d_rng.tail(7).min()) + 1e-9
+    inside_d = float(high.iloc[-1]) <= float(high.iloc[-2]) and float(low.iloc[-1]) >= float(low.iloc[-2])
+    raw_range = (high - low).round(2)
+    nr7 = float(raw_range.iloc[-1]) <= float(raw_range.tail(7).min())
     d_vr = float(vol.tail(3).median()) / v50
 
     q4 = sp4 <= 2.6 and br4 <= 6.2 and (d_atr_r <= 0.72 or inside_d or nr7) and d_vr <= 0.95
@@ -862,10 +863,10 @@ def analyze_tight_range(symbol: str, name: str, df: pd.DataFrame) -> dict | None
             w_atr_r = (float(w_rng.tail(2).mean()) / w_adr10) if w_adr10 > 0 else 1.0
             w3 = w_ev.tail(3)
             w_sp, w_br, wh, wl = box_metrics(w3)
-            inside_w = float(w_ev["High"].iloc[-1]) <= float(w_ev["High"].iloc[-2]) * 1.003 and float(w_ev["Low"].iloc[-1]) >= float(w_ev["Low"].iloc[-2]) * 0.997
+            inside_w = float(w_ev["High"].iloc[-1]) <= float(w_ev["High"].iloc[-2]) and float(w_ev["Low"].iloc[-1]) >= float(w_ev["Low"].iloc[-2])
             w_v10 = float(w_ev["Volume"].tail(10).mean())
             w_vr = float(w3["Volume"].median()) / w_v10 if w_v10 > 0 else 1.0
-            intact = (wl * 0.985) <= c_now <= (wh * 1.055)
+            intact = wl <= c_now <= wh
             q_3wt = w_sp <= 2.4 and w_br <= 11.0 and intact
             q_sq = w_br <= 8.0 and (w_atr_r <= 0.72 or inside_w) and intact
             if q_3wt or q_sq:
@@ -895,11 +896,11 @@ def analyze_tight_range(symbol: str, name: str, df: pd.DataFrame) -> dict | None
             m3, m2 = m_ev.tail(3), m_ev.tail(2)
             m3_sp, m3_br, m3h, m3l = box_metrics(m3)
             m2_sp, m2_br, m2h, m2l = box_metrics(m2)
-            inside_m = float(m_ev["High"].iloc[-1]) <= float(m_ev["High"].iloc[-2]) * 1.005 and float(m_ev["Low"].iloc[-1]) >= float(m_ev["Low"].iloc[-2]) * 0.995
+            inside_m = float(m_ev["High"].iloc[-1]) <= float(m_ev["High"].iloc[-2]) and float(m_ev["Low"].iloc[-1]) >= float(m_ev["Low"].iloc[-2])
             m_v6 = float(m_ev["Volume"].tail(6).mean())
             m_vr = float(m2["Volume"].median()) / m_v6 if m_v6 > 0 else 1.0
-            qm3 = m3_sp <= 4.2 and m3_br <= 16.5 and (m3l * 0.97 <= c_now <= m3h * 1.06)
-            qm2 = m2_sp <= 2.5 and m2_br <= 11.5 and (m_atr_r <= 0.72 or inside_m) and (m2l * 0.97 <= c_now <= m2h * 1.06)
+            qm3 = m3_sp <= 4.2 and m3_br <= 16.5 and (m3l <= c_now <= m3h)
+            qm2 = m2_sp <= 2.5 and m2_br <= 11.5 and (m_atr_r <= 0.72 or inside_m) and (m2l <= c_now <= m2h)
             if qm3 or qm2:
                 sub = m3 if qm3 else m2
                 sp, br, mh, ml = (m3_sp, m3_br, m3h, m3l) if qm3 else (m2_sp, m2_br, m2h, m2l)
@@ -915,8 +916,8 @@ def analyze_tight_range(symbol: str, name: str, df: pd.DataFrame) -> dict | None
     tfs = [k for k, v in (("DAILY", daily_obj), ("WEEKLY", weekly_obj), ("MONTHLY", monthly_obj)) if v]
     if not tfs:
         return None
-    primary = "MONTHLY" if monthly_obj else ("WEEKLY" if weekly_obj else "DAILY")
-    p_obj = monthly_obj or weekly_obj or daily_obj
+    valid = [(key, obj) for key, obj in zip(('DAILY','WEEKLY','MONTHLY'), (daily_obj, weekly_obj, monthly_obj)) if obj]
+    primary, p_obj = min(valid, key=lambda pair: pair[1]['box_range'])
     return {
         "symbol": symbol, "name": name, "tfs": tfs, "tf_count": len(tfs), "primary_tf": primary,
         "ltp": round(c_now, 2), "day_chg_pct": latest_day_change(df), "from_52w_high_pct": round(from_52wh, 1),
